@@ -151,13 +151,13 @@ const base=(c,r)=>num(B.cats[c].q[r].pts,99999)||(r+1)*B.step,val=(c,r)=>base(c,
 const tname=(v,i)=>v.tn?.[i]||N[i],mates=id=>S.nt?S.players.filter(p=>p.team===P(id).team).map(p=>p.id):[id],give=(id,n)=>{if(S.nt)S.ts[P(id).team]+=n;else P(id).score+=n};
 const live=()=>[0,1,2,3].slice(0,S.nt).filter(i=>S.players.some(p=>p.team===i)),nextPlayer=()=>{const l=S.players,i=l.findIndex(p=>p.id===S.turn);return[...l.slice(i+1),...l.slice(0,i+1)].find(p=>conns[p.id])?.id??S.turn},nextLive=()=>{const l=live();return l.find(i=>i>S.tt)??l[0]??0};
 // Uhr: startClock drückt der Host, clock läuft beim Spielerwechsel und startet nur bei "von selbst"
-const CLOCK={hand:'Nur wenn ich sie starte',auto:'Von selbst, sobald jemand dran ist'},TIMES={0:'Ohne Zeit',5:'5 Sekunden',10:'10 Sekunden',15:'15 Sekunden',20:'20 Sekunden',30:'30 Sekunden',45:'45 Sekunden',60:'60 Sekunden',90:'90 Sekunden',120:'2 Minuten',180:'3 Minuten'},secs=()=>+(B.time??30),over=q=>!!q.end&&Date.now()>=q.end,startClock=q=>q.end=secs()?Date.now()+secs()*1000:0,clock=q=>{if((B.cats[q.c].q[q.r].clock||B.clock)==='auto')startClock(q);else q.end=0};
+const CLOCK={hand:'Nur wenn ich sie starte',auto:'Von selbst, sobald jemand dran ist'},TIMES={0:'Ohne Zeit',5:'5 Sekunden',10:'10 Sekunden',15:'15 Sekunden',20:'20 Sekunden',30:'30 Sekunden',45:'45 Sekunden',60:'60 Sekunden',90:'90 Sekunden',120:'2 Minuten',180:'3 Minuten'},secs=()=>+(B.time??30),thinks=q=>!q.end&&!!q.who&&!!q.at&&!q.reveal,over=q=>!!q.end&&Date.now()>=q.end,startClock=q=>q.end=secs()?Date.now()+secs()*1000:0,clock=q=>{if((B.cats[q.c].q[q.r].clock||B.clock)==='auto')startClock(q);else q.end=0};
 const team=q=>q.teams?q.teams[q.active]:null,secretType=t=>t==='x'||t==='e',stageType=t=>t==='z'||t==='p',oral=t=>t==='m'||stageType(t);
 
 function view(pid){const base={players:S.players,turn:S.turn,nt:S.nt,tn:S.tn,ts:S.ts,tt:S.tt,look};if(!B)return base;const q=S.q;let o=null;
 if(q?.hidden&&pid!==undefined)o={c:q.c,r:q.r,active:q.active,hidden:true,locked:[],texts:{},opt:''};
 else if(q){const d=B.cats[q.c].q[q.r],sec=secretType(d.type),see=!sec||q.reveal||pid===undefined||pid===q.ex||(d.type==='x'&&!team(q).includes(pid));
-o={...q,left:q.end?Math.max(0,q.end-Date.now()):null,texts:q.reveal?q.texts:{},mine:q.texts[pid],type:d.type,k:d.k,text:d.q,img:see?q.reveal?d.img:d.type==='c'?d.gray:stageType(d.type)?stage.q===q?stage.pic:'':d.img:'',col:q.reveal?d.col:'',pins:d.type==='k'&&(q.reveal||pid===undefined)?d.pins:'',opt:see?d.opt:'',pics:d.type==='g'&&d.pics||'',a:q.reveal||(sec&&see)?d.a:''}}
+o={...q,left:q.end?Math.max(0,q.end-Date.now()):null,since:q.at?Date.now()-q.at:0,texts:q.reveal?q.texts:{},mine:q.texts[pid],type:d.type,k:d.k,text:d.q,img:see?q.reveal?d.img:d.type==='c'?d.gray:stageType(d.type)?stage.q===q?stage.pic:'':d.img:'',col:q.reveal?d.col:'',pins:d.type==='k'&&(q.reveal||pid===undefined)?d.pins:'',opt:see?d.opt:'',pics:d.type==='g'&&d.pics||'',a:q.reveal||(sec&&see)?d.a:''}}
 return{...base,title:B.title,vals:B.cats.map((c,i)=>c.q.map((_,r)=>val(i,r))),used:B.used,cats:B.cats.map(c=>c.name),q:o}}
 // guests: Leute auf der Namensseite, sie bekommen nur die Farben und ob es ein Gruppen-Passwort gibt (S.pw, view() gibt es nie heraus)
 const lobby=()=>({look,pw:!!S.pw}),samePw=p=>!S.pw||String(p??'').trim().toLowerCase()===S.pw.toLowerCase();
@@ -227,7 +227,7 @@ id=p.id;p.name=name;conns[id]=c;c.old=m.ver!==VER;
 if(typeof m.ava==='string'&&(S.ava[id]||'')!==m.ava&&(m.ava===''||m.ava.length<60000&&/^data:image\/jpeg;base64,[\w+/=]+$/.test(m.ava))){S.ava[id]=m.ava;avaRev++}
 if(fresh&&S.q){if(S.nt)for(const k of ['locked','done'])if(mates(id).some(i=>S.q[k].includes(i)))S.q[k].push(id);S.q.groups?.reduce((a,b)=>b.length<a.length?b:a).push(id)}S.turn=S.turn||id}
 const q=S.q;if(q&&!q.hidden&&!q.reveal&&P(id)){const type=B.cats[q.c].q[q.r].type,v=String(m.v??'').slice(0,200);
-if(m.t==='buzz'&&q.buzz&&!over(q)&&!q.locked.includes(id)){q.buzzed.push(id);q.who=id;q.wt=S.nt?P(id).team:null;q.buzz=false;clock(q)}
+if(m.t==='buzz'&&q.buzz&&!over(q)&&!q.locked.includes(id)){q.buzzed.push(id);q.at=Date.now();q.who=id;q.wt=S.nt?P(id).team:null;q.buzz=false;clock(q)}
 if(m.t==='emo'&&type==='e'&&q.ex===id)q.emoji=onlyEmo(v);
 if(m.t==='ans'&&(q.teams?team(q).includes(id)&&id!==(secretType(type)?q.ex:''):type==='c'?(!q.end||Date.now()<q.end+1500)&&/^\d{1,3},\d{1,3},\d{1,3}$/.test(v):type==='k'?(!q.end||Date.now()<q.end+1500)&&/^(1000|\d{1,3}),(1000|\d{1,3})$/.test(v):type==='g'?(!q.end||Date.now()<q.end+1500)&&okPicks(v,B.cats[q.c].q[q.r]):type==='s'?!q.done.includes(id):S.nt?q.wt===P(id).team:q.who===id))q.texts[id]=v}
 sync()})})}
@@ -350,7 +350,7 @@ delcat(t){const c=+t.c;if(filled(B.cats[c].q)&&!confirm(`Kategorie "${B.cats[c].
 addrow(){B.cats.forEach(c=>c.q.push(field()));sync()},
 delrow(t){const r=+t.r;if(filled(B.cats.map(c=>c.q[r]))&&!confirm(`Zeile ${r+1} mit allen Fragen löschen?`))return;B.cats.forEach(c=>c.q.splice(r,1));shift(1,r);sync()},
 shuffle(){S.players.map(p=>p).sort(()=>Math.random()-.5).forEach((p,i)=>p.team=i%S.nt);sync()},
-step(t){setStep(S.q.step+ +t.d)},reopen(t){delete B.used[t.c+'-'+t.r];sync()},teamturn(t){S.tt=+t.id;sync()},startclock(){const q=S.q;if(over(q)&&q.buzzed.includes(q.who))A.unbuzz({id:q.who});startClock(q);sync()},stopclock(){S.q.end=0;sync()},
+step(t){setStep(S.q.step+ +t.d)},reopen(t){delete B.used[t.c+'-'+t.r];sync()},teamturn(t){S.tt=+t.id;sync()},startclock(){startClock(S.q);sync()},stopclock(){S.q.end=0;sync()},
 look(){const l={...LOOK,...look},d=$('#dlg');d.innerHTML=`<div class='bar'><h2 id='dlgh'>Einstellungen</h2><button type='button' class='main' data-a='shut'>Fertig</button></div><div class='two'><label>Hintergrund<input type='color' id='l_bg' value='${l.bg}'></label><label>Akzentfarbe<input type='color' id='l_ac' value='${l.ac}'></label></div><p class='muted small' style='margin-block:var(--s3)'>Gilt für alle Bretter und auch bei deinen Mitspielern. Sehr helle Hintergründe werden abgedunkelt, damit die Schrift lesbar bleibt.</p><div class='row'><button type='button' data-a='nolook'>Standardfarben</button></div>${cloud?`<h3 style='margin-top:var(--s5)'>Anmeldung</h3><p class='muted small' style='margin-block:var(--s2) var(--s3)'>Mit deinem Passwort öffnest du deine Bretter auf jedem Gerät. Abmelden entfernt sie von diesem Gerät, online bleiben sie.</p><div class='row'><button type='button' data-a='logout'>Auf diesem Gerät abmelden</button></div>`:''}`;d.showModal();document.body.style.overflow='hidden'},
 nolook(){look=null;save('qz-look',look);paint(look);$('#l_bg').value=LOOK.bg;$('#l_ac').value=LOOK.ac;send();touch()},
 auto:makeBoard,take(){boot(true)},retry(){boot()},offline(){save('qz-dirty',1);begin()},
@@ -399,7 +399,11 @@ const swatch=(c,t)=>`<span class='sw' style='background:${esc(c)}' role='img' ar
 let painted='';function paint(l){const k=JSON.stringify(l||null);if(k===painted)return;painted=k;const st=document.documentElement.style,hex=x=>/^#[0-9a-f]{6}$/i.test(x),set=(o)=>{for(const n in o)st.setProperty('--'+n,o[n])};
 if(!l||!hex(l.bg)||!hex(l.ac)){for(const n of ['l','c','h','al','ac','ah'])st.removeProperty('--'+n);return}
 const b=oklch(l.bg),a=oklch(l.ac);set({l:Math.min(.32,Math.max(.16,b[0])),c:Math.min(.12,b[1]),h:b[2],al:Math.max(.86,a[0]),ac:Math.min(.17,a[1]),ah:a[2]})}
-function tick(){const e=$('#clock'),q=host?S.q:V?.q;if(!e||!q?.end)return;const n=Math.ceil((q.end-Date.now())/1000);e.textContent=n>0?n:'Zeit um';e.classList.toggle('low',n<=5);
+function tick(){const e=$('#clock'),q=host?S.q:V?.q;
+// Gebuzzert und Zeit um ist falsch, außer es liegt schon eine Antwort da. 700 ms Luft, falls sie noch unterwegs ist
+if(host&&q?.end&&!q.reveal&&P(q.who)&&q.buzzed.includes(q.who)&&Date.now()>=q.end+700&&!mates(q.who).some(i=>q.texts[i]))return judge(q.who,false);
+if(e&&q&&thinks(q)){e.textContent=`seit ${Math.max(0,Math.floor((Date.now()-q.at)/1000))} s`;return}
+if(!e||!q?.end)return;const n=Math.ceil((q.end-Date.now())/1000);e.textContent=n>0?n:'Zeit um';e.classList.toggle('low',n<=5);
 if(n<=0&&(host||q.buzz||'cgk'.includes(q.type))&&!q.reveal&&q.off!==q.end){q.off=q.end;if(drag){drag=late=false;link.send({t:'ans',v:tip.join()})}render()}}
 setInterval(tick,250);
 
@@ -419,7 +423,7 @@ const retry=()=>{if(stop||gone)return;gone=true;peer.destroy();say('Keine Verbin
 peer.on('error',e=>{if(!(link?.open&&NET.includes(e.type)))retry()});peer.on('open',()=>{link=peer.connect('qzabend-'+room);link.on('open',()=>link.send({t:'join',...me,ver:VER}));link.on('close',retry);
 link.on('data',d=>{if(d.badpw){out();gone=true;peer.destroy();V=null;joinForm(me.pw?'Das Gruppen-Passwort stimmt nicht.':'Dafür brauchst du das Gruppen-Passwort vom Host.');return}if(d.kick||d.moved||d.taken){stop=true;out();if(d.taken){me.id=rid();saveMe()}say(d.moved?MOVED:(d.kick?'Der Host hat dich aus dem Spiel entfernt.':'Mit deinem Namen hat sich gerade jemand auf einem anderen Gerät angemeldet.')+LEAVE('Neu anmelden'));return}
 save('qz-in',room,sessionStorage);if(d.you&&d.you!==me.id){me.id=d.you;saveMe()}if(d.ava)S.ava=d.ava;if(V?.q?.c!==d.q?.c||V?.q?.r!==d.q?.r||V?.q?.active!==d.q?.active){draft='';tip=d.q?.type==='c'&&d.q.mine?d.q.mine.split(',').map(Number):[180,50,50];sel=d.q?.type==='g'&&d.q.mine?d.q.mine.split(',').map(Number):[]}if(d.q?.img===1)d.q.img=lastPic;else if(d.q?.img)lastPic=d.q.img;if(d.q?.pics===1)d.q.pics=lastPics;else if(d.q?.pics)lastPics=d.q.pics;if(d.ver&&d.ver!==VER&&load('qz-re',null,sessionStorage)?.ver!==d.ver&&save('qz-re',{ver:d.ver,go:1},sessionStorage)){stop=true;location.reload();return}
-V=d;if(d.q)d.q.end=d.q.left==null?0:Date.now()+d.q.left;paint(d.look);render()})})}
+V=d;if(d.q){d.q.end=d.q.left==null?0:Date.now()+d.q.left;d.q.at=d.q.since==null||!d.q.at?0:Date.now()-d.q.since}paint(d.look);render()})})}
 
 // Regler: tip = Farbton, Sättigung, Helligkeit. Beim Ziehen nicht neu zeichnen, sonst reißt der Regler ab
 let sel=[],tip=[180,50,50],drag=false,late=false;
@@ -463,7 +467,7 @@ const goals=l=>(l||[]).map(([x,y])=>`<span class='goal' style='left:${x*100}%;to
 function mapView(v,on){const q=v.q;return`<div class='map ${on?'on':''}' id='map' ${on?`tabindex='0' role='application' aria-label='Tippe auf die gesuchte Stelle. Mit den Pfeiltasten verschiebst du deinen Punkt.'`:''}><img src='${esc(q.img)}' alt='Bild zur Frage'>${goals(q.pins)}${q.reveal?Object.entries(q.texts).filter(([i])=>v.players.some(p=>p.id===i)).map(([i,t])=>pinHtml(v,i,t)).join(''):q.mine&&!host?pinHtml(v,me.id,q.mine):''}</div>`}
 function setPin(x,y){const c=n=>Math.min(1000,Math.max(0,Math.round(n)));V.q.mine=c(x)+','+c(y);link.send({t:'ans',v:V.q.mine});render()}
 const pinRank=v=>`<ol class='rank'>${(v.q.res||[]).map(x=>`<li><span>${x.t==null?`<span class='dot' style='${pinCol(v,x.ids[0])}'></span>`:`<span class='dot' style='--t:var(--team-${x.t})'></span>`} ${esc(x.name)}</span><span class='muted'>${x.off==null?'kein Tipp':x.off===0?'genau getroffen':String(x.off).replace('.',',')+' % daneben'}</span><b>${x.pts>0?'+':''}${x.pts||0}</b></li>`).join('')}</ol>`;
-const qtop=(v,q)=>`<div class='qtop'><span>${esc(v.cats[q.c])}</span>${q.end?`<span id='clock' class='clock' role='timer' aria-label='Restzeit'></span>`:''}<b>${v.vals[q.c][q.r]} Punkte</b></div>`;
+const qtop=(v,q)=>`<div class='qtop'><span>${esc(v.cats[q.c])}</span>${q.end?`<span id='clock' class='clock' role='timer' aria-label='Restzeit'></span>`:thinks(q)?`<span id='clock' class='clock' role='timer' aria-label='Denkt schon so lange nach'></span>`:''}<b>${v.vals[q.c][q.r]} Punkte</b></div>`;
 function question(v){if(v.q.hidden&&!host)return`<div class='q'><div class='qin'>${qtop(v,v.q)}<div class='ask'><h2>Gleich geht es los</h2></div><div class='do'><p class='status' role='status'>Der Host gibt die Frage gleich frei</p></div>${people(v)}</div></div>`;
 const q=v.q,name=id=>esc(v.players.find(p=>p.id===id)?.name),T=team(q),sec=secretType(q.type),inTeam=!!T&&T.includes(me.id),my=v.players.find(p=>p.id===me.id)?.team,isEx=sec&&q.ex===me.id;
 const mine=!host&&!q.reveal&&(T?inTeam&&!isEx:'cgk'.includes(q.type)?true:q.type==='s'?!q.done.includes(me.id):v.nt?q.wt===my:q.who===me.id),list=q.opt.split(NL).filter(Boolean),[st,go]=status(v,mine,isEx,inTeam,name);
