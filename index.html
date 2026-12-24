@@ -100,7 +100,8 @@ dialog .kinds label{position:relative;display:block;margin:0;padding:var(--s2) v
 .foot{position:sticky;bottom:calc(-1*var(--s5));display:flex;gap:var(--s2);margin:var(--s5) calc(-1*var(--s5)) calc(-1*var(--s5));padding:var(--s4) var(--s5);background:var(--color-paper-2);border-top:1px solid var(--color-rule)}
 @media(max-width:40rem){.page,.qin{padding-inline:var(--s4)}.board:not(.edit){gap:var(--s1)}.board:not(.edit) .cat{font-size:.75rem}.board:not(.edit) .tile{min-height:60px;font-size:1.2rem;border-radius:var(--s2)}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:.01ms!important;animation-duration:.01ms!important}}
-</style></head><body><main id='app'><div class='wait' role='status'>Lädt …</div></main><dialog id='dlg' aria-labelledby='dlgh'></dialog>
+#net{position:fixed;inset:auto var(--s4) var(--s4);z-index:20;max-width:560px;margin-inline:auto;padding:var(--s3) var(--s4);border:1px solid var(--color-bad);border-radius:var(--r);background:var(--color-paper-2)}
+</style></head><body><main id='app'><div class='wait' role='status'>Lädt …</div></main><p id='net' role='status' hidden></p><dialog id='dlg' aria-labelledby='dlgh'></dialog>
 <script src='https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js'></script>
 <script>
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),NL=String.fromCharCode(10);
@@ -115,7 +116,7 @@ let boards=host?load('qz-boards',null):[];
 if(!boards){const o=load('qz-cfg',null);boards=o?[{...o,id:rid(),mode:'buzz',used:{}}]:[];save('qz-boards',boards)}
 let B=null,edit=false,S={players:[],turn:null,banned:[],board:null,nt:0,tn:[],ts:[0,0,0,0],tt:0,...load('qz-game',{})},look=load('qz-look',null),V=null,conns={},link='',draft='',stop=false,pic='',manage=false,lastPic='';S.q=null;
 let me=load('qz-me',{id:rid(),name:''},sessionStorage),code=load('qz-room',null)||rid();
-const keep=()=>{if(host&&!save('qz-boards',boards))alert('Speicher voll: Die letzte Änderung wird nicht gespeichert. Bitte ein Bild entfernen oder ein altes Brett löschen.')},P=id=>S.players.find(p=>p.id===id);
+const keep=()=>{if(host&&!save('qz-boards',boards)){if(cloud)localStorage.removeItem('qz-boards');else alert('Speicher voll: Die letzte Änderung wird nicht gespeichert. Bitte ein Bild entfernen oder ein altes Brett löschen.')}touch()},P=id=>S.players.find(p=>p.id===id);
 // Punkte und Abzug: eigener Wert der Frage, sonst der vom Brett. minus war früher true/false (true = 100 %)
 const rows=()=>B.cats[0].q.length,num=(v,max)=>Math.min(max,Math.max(0,Math.round(+v)||0)),boardMinus=()=>B.minus===true?100:num(B.minus,500);
 const base=(c,r)=>num(B.cats[c].q[r].pts,99999)||(r+1)*B.step,val=(c,r)=>base(c,r)*(+B.mult||1),minusOf=x=>(x.minus??'')===''?boardMinus():num(x.minus,500),loss=(c,r)=>Math.round(val(c,r)*minusOf(B.cats[c].q[r])/100);
@@ -133,15 +134,54 @@ return{...base,title:B.title,vals:B.cats.map((c,i)=>c.q.map((_,r)=>val(i,r))),us
 // guests: Leute auf der Namensseite, sie bekommen nur die Farben
 const guests=new Set(),send=()=>{guests.forEach(c=>c.open&&c.send({look}));for(const id in conns){const c=conns[id];if(!c.open)continue;const v=view(id);if(v.q?.img){if(c.pic===v.q.img)v.q.img=1;else c.pic=v.q.img}c.send(v)}};
 const say=t=>$('#app').innerHTML=`<div class='wait' role='status'><h1>Quizabend</h1><p>${t}</p></div>`;
+// ---------- Online-Speicher: Bretter, Farben, Teams und Punkte hängen am geheimen Admin-Link (#admin=...)
+const DB='https://pdicemntgvmhlkxjwlvw.supabase.co/rest/v1/rpc/',DBKEY='sb_publishable_mH3rU4M1w9Q_C1cA00qWVg_PWNdjiAF'; // öffentlicher Schlüssel, ohne Admin-Link kommt man damit an nichts
+let KEY=null,cloud=false,away=false,sid=rid()+rid(),saved=new Map(),savedState='',timer=0,busy=false,again=false,rev=-1,hostPeer=null;
+const rpc=async(f,p,keepalive=false)=>{const r=await fetch(DB+f,{method:'POST',keepalive,headers:{apikey:DBKEY,'Content-Type':'application/json'},body:JSON.stringify({k:KEY,sid,...p}),signal:keepalive?undefined:AbortSignal.timeout(30000)});if(!r.ok)throw Error(r.status);return r.status===204?null:r.json()};
+// Feste Reihenfolge der Schlüssel, damit gleiche Inhalte gleich aussehen. used liegt beim Spielstand, sonst ginge nach jedem Feld das ganze Brett samt Bildern hoch
+const canon=o=>JSON.stringify(o,(k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.entries(v).sort((a,b)=>a[0]<b[0]?-1:1)):v),pack=b=>{const{used,...x}=b;return canon(x)};
+const stateNow=()=>({code,look,game:{...S,q:null},order:boards.map(b=>b.id),used:Object.fromEntries(boards.map(b=>[b.id,b.used||{}]))});
+const note=t=>{$('#net').textContent=t;$('#net').hidden=!t};
+function touch(){if(!cloud)return;save('qz-dirty',1);again=true;clearTimeout(timer);timer=setTimeout(push,800)}
+async function push(){if(!cloud||busy)return;busy=true;again=false;clearTimeout(timer);let wait=0;
+try{const st=canon(stateNow()),now=new Map(boards.map(b=>[b.id,pack(b)])),ch=[...now].filter(([i,j])=>saved.get(i)!==j).map(x=>JSON.parse(x[1])),gone=[...saved.keys()].filter(i=>!now.has(i));
+if(ch.length||gone.length||st!==savedState){const r=await rpc('quiz_save',{base:rev,state:JSON.parse(st),boards:ch,gone});if(!r||r.lost){busy=false;return lost()}saved=now;savedState=st;rev=r.rev;save('qz-rev',rev)}
+if(!again)save('qz-dirty',0);note('')}
+catch{if(cloud){again=true;wait=5000;note('Online-Speicher gerade nicht erreichbar. Deine Änderungen bleiben auf diesem Gerät, neuer Versuch läuft.')}}
+busy=false;if(again&&cloud){clearTimeout(timer);timer=setTimeout(push,wait||800)}}
+async function ping(){if(cloud)try{if(await rpc('quiz_ping',{base:rev})===false)lost()}catch{}}
+setInterval(ping,20000);
+function stopHost(){cloud=false;const p=hostPeer;hostPeer=null;p?.destroy();conns={};guests.clear();link='';clearTimeout(timer);note('')}
+function screen(t,b){away=true;if($('#dlg').open)$('#dlg').close();document.body.style.overflow='';$('#app').innerHTML=`<div class='wait' role='status'><h1>Quizabend</h1><p>${t}</p>${b}</div>`}
+function lost(){stopHost();screen('Das Quiz ist gerade auf einem anderen Gerät offen.',`<button class='main' data-a='take'>Hier übernehmen</button>`)}
+// Bretter vom Server übernehmen. Was nur auf diesem Gerät liegt, geht nie verloren
+function adopt(d){const mine=load('qz-boards',null)||boards,synced=load('qz-synced',null)===KEY,dirty=!!load('qz-dirty',0),st=d.state||{},pos=i=>(st.order||[]).indexOf(i),cl=d.boards.sort((a,b)=>pos(a.id)-pos(b.id)),full=b=>({...b,used:st.used?.[b.id]||{}});
+saved=new Map(cl.map(b=>[b.id,pack(b)]));savedState=canon(st);
+const localWins=!st.code||(mine.length&&(synced?dirty&&d.rev===load('qz-rev',-1):!cl.length));rev=d.rev;save('qz-rev',rev);
+if(localWins)boards=[...mine,...cl.filter(b=>!mine.some(m=>m.id===b.id)).map(full)];
+else{const extra=mine.filter(b=>(!synced||dirty)&&saved.get(b.id)!==pack(b)).map(b=>saved.has(b.id)?{...b,id:rid(),title:b.title+' (Kopie von diesem Gerät)'}:b);
+boards=[...cl.map(full),...extra];S={...S,...st.game,q:null};look=st.look??null;code=st.code}
+save('qz-synced',KEY);save('qz-look',look);save('qz-game',S)}
+async function boot(force){screen('Lädt deine Bretter …','');let d;try{d=await rpc('quiz_load',{force:!!force})}catch{screen('Der Online-Speicher ist gerade nicht erreichbar.',`<div class='row'><button class='main' data-a='retry'>Nochmal versuchen</button><button data-a='offline'>Ohne Online-Speicher weitermachen</button></div>`);return}
+if(!d){KEY=null;localStorage.removeItem('qz-key');alert('Dieser Admin-Link ist ungültig. Du siehst nur die Bretter aus diesem Browser.');return begin()}
+if(d.busy)return lost();adopt(d);B=null;edit=false;cloud=true;begin();sync()}
+function begin(){away=false;paint(look);render();startHost()}
+// Läuft das Quiz noch auf dem alten Gerät, dort nachsehen lassen, wer leitet
+function nudge(){const p=new Peer();p.on('error',()=>{});p.on('open',()=>{const c=p.connect('qzabend-'+code);c.on('open',()=>c.send({t:'check'}))});setTimeout(()=>p.destroy(),4000)}
+addEventListener('pagehide',()=>{if(cloud){save('qz-sid',sid,sessionStorage);rpc('quiz_release',{},true).catch(()=>{})}});
+addEventListener('pageshow',e=>{if(e.persisted)ping()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&again)push()});
+addEventListener('beforeunload',e=>{if(cloud&&(again||busy))e.preventDefault()});
 function sync(){if(S.nt&&!live().includes(S.tt))S.tt=live()[0]??0;save('qz-game',S);keep();send();render()}
 const NET=['network','server-error','socket-error','socket-closed'];
-function startHost(){save('qz-room',code);const peer=new Peer('qzabend-'+code);
+function startHost(){save('qz-room',code);const peer=hostPeer=new Peer('qzabend-'+code);
 peer.on('open',()=>{link=location.origin+location.pathname+'?r='+code;render()});
 let taken=false;
-peer.on('error',e=>{if(NET.includes(e.type))return;if(e.type==='unavailable-id')taken=true;alert('Verbindungsproblem ('+e.type+'). Nur einen Host-Tab offen lassen und neu laden.')});
+peer.on('error',e=>{if(hostPeer!==peer||NET.includes(e.type))return;if(cloud&&e.type==='unavailable-id'){hostPeer=null;peer.destroy();nudge();setTimeout(()=>{if(cloud&&!hostPeer)startHost()},2500);return}if(e.type==='unavailable-id')taken=true;alert('Verbindungsproblem ('+e.type+'). Nur einen Host-Tab offen lassen und neu laden.')});
 // Verbundene Spieler laufen direkt weiter, nur der Vermittlungsserver fehlt: gleichen Code neu anmelden
-peer.on('disconnected',()=>{if(link){link='';render()}if(!taken)setTimeout(()=>{if(peer.destroyed)startHost();else if(peer.disconnected)peer.reconnect()},3000)});
+peer.on('disconnected',()=>{if(hostPeer!==peer)return;if(link){link='';render()}if(!taken)setTimeout(()=>{if(hostPeer!==peer)return;if(peer.destroyed)startHost();else if(peer.disconnected)peer.reconnect()},3000)});
 peer.on('connection',c=>{let id;c.on('close',()=>{guests.delete(c);if(conns[id]===c){delete conns[id];render()}});c.on('data',m=>{
+if(m.t==='check'){ping();return}
 if(m.t==='look'){guests.add(c);c.send({look});return}
 if(m.t==='join'){if(S.banned.includes(m.id)){c.send({kick:1});return}id=String(m.id).replace(/[^a-z0-9]/g,'');conns[id]=c;if(!P(id)){const n=S.nt||2,cnt=i=>S.players.filter(p=>p.team===i).length;S.players.push({id,score:0,team:[0,1,2,3].slice(0,n).sort((a,b)=>cnt(a)-cnt(b))[0]});
 if(S.q&&S.nt)for(const k of ['locked','done'])if(mates(id).some(i=>S.q[k].includes(i)))S.q[k].push(id)}P(id).name=String(m.name).slice(0,20);S.turn=S.turn||id}
@@ -205,8 +245,11 @@ addrow(){B.cats.forEach(c=>c.q.push(field()));sync()},
 delrow(t){const r=+t.r;if(filled(B.cats.map(c=>c.q[r]))&&!confirm(`Zeile ${r+1} mit allen Fragen löschen?`))return;B.cats.forEach(c=>c.q.splice(r,1));shift(1,r);sync()},
 shuffle(){S.players.map(p=>p).sort(()=>Math.random()-.5).forEach((p,i)=>p.team=i%S.nt);sync()},
 teamturn(t){S.tt=+t.id;sync()},startclock(){startClock(S.q);sync()},stopclock(){S.q.end=0;sync()},
-look(){const l={...LOOK,...look},d=$('#dlg');d.innerHTML=`<div class='bar'><h2 id='dlgh'>Einstellungen</h2><button type='button' class='main' data-a='shut'>Fertig</button></div><div class='two'><label>Hintergrund<input type='color' id='l_bg' value='${l.bg}'></label><label>Akzentfarbe<input type='color' id='l_ac' value='${l.ac}'></label></div><p class='muted small' style='margin-block:var(--s3)'>Gilt für alle Bretter und auch bei deinen Mitspielern. Sehr helle Hintergründe werden abgedunkelt, damit die Schrift lesbar bleibt.</p><div class='row'><button type='button' data-a='nolook'>Standardfarben</button></div>`;d.showModal();document.body.style.overflow='hidden'},
-nolook(){look=null;save('qz-look',look);paint(look);$('#l_bg').value=LOOK.bg;$('#l_ac').value=LOOK.ac;send()},
+look(){const l={...LOOK,...look},d=$('#dlg');d.innerHTML=`<div class='bar'><h2 id='dlgh'>Einstellungen</h2><button type='button' class='main' data-a='shut'>Fertig</button></div><div class='two'><label>Hintergrund<input type='color' id='l_bg' value='${l.bg}'></label><label>Akzentfarbe<input type='color' id='l_ac' value='${l.ac}'></label></div><p class='muted small' style='margin-block:var(--s3)'>Gilt für alle Bretter und auch bei deinen Mitspielern. Sehr helle Hintergründe werden abgedunkelt, damit die Schrift lesbar bleibt.</p><div class='row'><button type='button' data-a='nolook'>Standardfarben</button></div>${cloud?`<h3 style='margin-top:var(--s5)'>Admin-Link</h3><p class='muted small' style='margin-block:var(--s2) var(--s3)'>Damit öffnest du deine Bretter auf jedem Gerät. Gib ihn nur Leuten, die mitleiten dürfen, nicht den Spielern.</p><div class='row'><button type='button' data-a='adminlink'>Admin-Link kopieren</button><button type='button' class='quiet' data-a='logout'>Auf diesem Gerät abmelden</button></div>`:''}`;d.showModal();document.body.style.overflow='hidden'},
+nolook(){look=null;save('qz-look',look);paint(look);$('#l_bg').value=LOOK.bg;$('#l_ac').value=LOOK.ac;send();touch()},
+take(){boot(true)},retry(){boot()},offline(){save('qz-dirty',1);begin()},
+adminlink(){const u=location.origin+location.pathname+'#admin='+KEY;navigator.clipboard.writeText(u).then(()=>{$('[data-a=adminlink]').textContent='Kopiert'}).catch(()=>prompt('Admin-Link kopieren:',u))},
+async logout(){if(!confirm('Auf diesem Gerät abmelden? Deine Bretter bleiben online gespeichert, hier brauchst du danach wieder den Admin-Link.'))return;if(again||busy){alert('Es wird noch gespeichert. Bitte gleich nochmal versuchen.');return}await rpc('quiz_release').catch(()=>{});stopHost();for(const x of ['key','synced','dirty','rev','boards','game','room','look'])localStorage.removeItem('qz-'+x);location.reload()},
 delopt(t,el){const o=el.closest('.opt');if(o.children[0].checked)$('#f_a').value='';const n=o.nextElementSibling;o.remove();optCount();(n?.classList.contains('opt')?n:$('.opt')).children[1].focus()},
 addopt(){$('#opts .opt:last-of-type').insertAdjacentHTML('afterend',optRow('',false));optCount();$('#opts .opt:last-of-type').children[1].focus()},
 saveq(t){if($('#f_type').value==='a')readOpts();const x=B.cats[t.c].q[t.r];for(const k of ['q','a','opt','type','mode','team','clock'])x[k]=$('#f_'+k).value;x.img=pic;const p=num($('#f_pts').value,99999),m=$('#f_minus').value;x.pts=!p||p===(+t.r+1)*B.step?'':p;x.minus=m===''||num(m,500)===boardMinus()?'':num(m,500);$('#dlg').close();sync();if(t.next){const R=rows(),n=+t.c*R+ +t.r+1;editQ(Math.floor(n/R),n%R)}},
@@ -280,10 +323,10 @@ h+=ids.map(i=>`<div class='judge'><p>${who(i)}</p><button class='ok' data-a='rig
 h+=`<div class='row'>${q.reveal?'':`<button data-a='startclock'>${q.end?'Zeit neu starten':`Zeit starten (${+B.time||30} s)`}</button>${q.end?`<button data-a='stopclock'>Zeit stoppen</button>`:''}`}${q.reveal?'':`<button data-a='show'>Lösung zeigen</button>`}<button class='${q.reveal?'main':''}' data-a='done'>Fertig, zurück zum Brett</button><button class='quiet' data-a='cancel'>Abbrechen, Feld bleibt offen</button></div></section>`}
 return h+people(v)+'</div></div>'}
 function winner(v){const l=(v.nt?N.slice(0,v.nt).map((_,i)=>[tname(v,i),v.ts[i],v.players.some(p=>p.team===i)]).filter(x=>x[2]):v.players.map(p=>[p.name,p.score])).sort((a,b)=>b[1]-a[1]),w=l.filter(x=>x[1]===l[0][1]).map(x=>esc(x[0]));return w.length>1?`Gleichstand mit ${+l[0][1]} Punkten: ${w.join(' und ')}`:`${w[0]} gewinnt mit ${+l[0][1]} Punkten!`}
-function render(){const v=host?view():V;if(!v)return;let h='';
+function render(){if(away)return;const v=host?view():V;if(!v)return;let h='';
 const invite=host?`<section class='panel invite'><div><h2>Freunde einladen</h2>${link?`<a href='${link}' target='_blank' rel='noopener'>${link}</a>`:`<p class='muted' role='status'>Verbindung wird aufgebaut …</p>`}</div>${link?`<button data-a='copy'>Link kopieren</button>`:''}</section>`:'';
 const turn=!v.players.length?'':v.nt?esc(tname(v,v.tt)):esc(v.players.find(p=>p.id===v.turn)?.name),myTurn=!host&&(v.nt?v.players.find(p=>p.id===me.id)?.team===v.tt:v.turn===me.id);
-if(!v.cats){h=host?`<div class='bar'><h1>Quizabend</h1><button data-a='look'>Einstellungen</button></div>${invite}<section><div class='bar'><h2>Meine Bretter</h2><div class='row'><label class='btn'>Sicherung laden<input class='vh' type='file' id='file' accept='.json'></label><button class='${boards.length?'':'main'}' data-a='new'>Neues Brett</button></div></div>${boards.length?`<ul class='list boards'>${boards.map(b=>`<li><h3>${esc(b.title)}</h3><div class='row'><button class='main' data-a='open' data-id='${b.id}'>Spielen</button><button data-a='open' data-id='${b.id}' data-edit='1'>Bearbeiten</button><button class='quiet' data-a='export' data-id='${b.id}'>Sichern</button><button class='quiet' data-a='del' data-id='${b.id}'>Löschen</button></div></li>`).join('')}</ul>`:`<p class='muted'>Noch kein Brett. Leg eins an und trag deine Fragen ein.</p>`}</section>`:`<h1>Du bist dabei, ${esc(me.name)}!</h1><p class='status' role='status'>Warte, bis der Host ein Brett öffnet.</p>`;h+=people(v)}
+if(!v.cats){h=host?`<div class='bar'><h1>Quizabend</h1><button data-a='look'>Einstellungen</button></div>${invite}<section><div class='bar'><div><h2>Meine Bretter</h2><p class='muted small'>${cloud?'Online gespeichert, auf jedem Gerät mit deinem Admin-Link':'Nur in diesem Browser gespeichert'}</p></div><div class='row'><label class='btn'>Sicherung laden<input class='vh' type='file' id='file' accept='.json'></label><button class='${boards.length?'':'main'}' data-a='new'>Neues Brett</button></div></div>${boards.length?`<ul class='list boards'>${boards.map(b=>`<li><h3>${esc(b.title)}</h3><div class='row'><button class='main' data-a='open' data-id='${b.id}'>Spielen</button><button data-a='open' data-id='${b.id}' data-edit='1'>Bearbeiten</button><button class='quiet' data-a='export' data-id='${b.id}'>Sichern</button><button class='quiet' data-a='del' data-id='${b.id}'>Löschen</button></div></li>`).join('')}</ul>`:`<p class='muted'>Noch kein Brett. Leg eins an und trag deine Fragen ein.</p>`}</section>`:`<h1>Du bist dabei, ${esc(me.name)}!</h1><p class='status' role='status'>Warte, bis der Host ein Brett öffnet.</p>`;h+=people(v)}
 else{const full=host&&edit?B.cats.reduce((n,c)=>n+c.q.filter(x=>x.q||x.a||x.img).length,0):0;
 h=host?`<div class='bar'><button class='quiet' data-a='home'>Alle Bretter</button>${edit?`<input id='title' value='${esc(B.title)}' aria-label='Name des Bretts'>`:`<h1>${esc(v.title)}</h1>`}<div class='row'>${edit?'':`<button class='quiet' data-a='reset'>Neue Runde</button>`}<button class='${edit?'main':''}' data-a='mode'>${edit?'Fertig, jetzt spielen':'Brett bearbeiten'}</button></div></div>`:`<h1>${esc(v.title)}</h1>`;
 h+=host&&edit?`<p>Klick auf ein Feld, um die Frage einzutragen. ${full} von ${B.cats.length*rows()} sind fertig.</p><div class='panel settings'><label>Wer antwortet?<select id='bmode'>${opts(MODES,B.mode)}</select></label><label>Zufallsteams bei Teamfragen<select id='nt'>${opts({2:'2 Teams',3:'3 Teams',4:'4 Teams'},String(B.nt||2))}</select></label><label>Minuspunkte bei falsch, in %<input type='number' id='minus' inputmode='numeric' min='0' max='500' step='25' value='${boardMinus()}'></label><label>Uhr startet<select id='clockmode'>${opts(CLOCK,B.clock||'hand')}</select></label><label>Zeit auf der Uhr<select id='time'>${opts({10:'10 Sekunden',20:'20 Sekunden',30:'30 Sekunden',45:'45 Sekunden',60:'60 Sekunden',90:'90 Sekunden'},String(+B.time||30))}</select></label><label>Punkte zählen<select id='mult'>${opts(MULT,String(+B.mult||1))}</select></label></div>`
@@ -297,7 +340,7 @@ if(!host&&me.name)document.title=me.name+', Quizabend'}
 
 document.addEventListener('click',e=>{const t=e.target.closest('[data-a]');if(t&&!t.disabled)A[t.dataset.a](t.dataset,t)});
 $('#dlg').addEventListener('close',()=>{if(!$('#dlg').open)document.body.style.overflow=''});
-document.addEventListener('input',e=>{const t=e.target,d=t.dataset;if(t.id==='in')draft=t.value;if(t.id==='f_link'){pic=t.value.trim();preview()}if(t.id==='f_pts'||t.id==='f_minus')worth();if(t.id==='l_bg'||t.id==='l_ac'){look={bg:$('#l_bg').value,ac:$('#l_ac').value};paint(look);save('qz-look',look);send()}
+document.addEventListener('input',e=>{const t=e.target,d=t.dataset;if(t.id==='in')draft=t.value;if(t.id==='f_link'){pic=t.value.trim();preview()}if(t.id==='f_pts'||t.id==='f_minus')worth();if(t.id==='l_bg'||t.id==='l_ac'){look={bg:$('#l_bg').value,ac:$('#l_ac').value};paint(look);save('qz-look',look);send();touch()}
 if(t.id==='title')B.title=t.value;else if(d.cat)B.cats[d.cat].name=t.value;else if(d.tn)S.tn[d.tn]=t.value.trim();else if(d.score)P(d.score).score=Math.round(+t.value)||0;else if(d.ts)S.ts[d.ts]=Math.round(+t.value)||0;else if(t.id==='minus')B.minus=num(t.value,500);else return;
 // Hier nicht neu zeichnen: sonst verschwindet der Knopf unter der Maus und der nächste Klick geht verloren
 keep();save('qz-game',S);send()
@@ -307,6 +350,8 @@ document.addEventListener('change',async e=>{const t=e.target;if(t.id==='f_file'
 if(t.id==='file'){try{const d=JSON.parse(await t.files[0].text());const R=d.cats[0].q.length;if(!R||R>MAXR||d.cats.length>MAXC||!d.cats.every(c=>c.q.length===R))throw 0;boards.unshift({...d,id:rid(),title:d.title||'Geladenes Brett',step:+d.step||100,mode:MODES[d.mode]?d.mode:'buzz',used:{}});sync()}catch{alert('Diese Datei ist keine Quiz-Sicherung.')}return}
 const d=t.dataset;if(t.id==='teams')setTeams(+t.value);else if(d.pteam)P(d.pteam).team=+t.value;else if(t.id==='bmode')B.mode=t.value;else if(t.id==='nt')B.nt=+t.value;else if(t.id==='clockmode')B.clock=t.value;else if(t.id==='time')B.time=+t.value;else if(t.id==='mult')B.mult=+t.value;else return;sync()});
 addEventListener('keydown',e=>{if(host)return;const t=e.target;if(t.id==='name'&&e.key==='Enter')return A.join();if(t.id==='in'){if(e.key==='Enter')$('#in').nextElementSibling.click();return}if((e.code==='Space'||e.key===' ')&&t.id!=='name'&&V?.q?.buzz){e.preventDefault();if(!e.repeat&&!V.q.locked.includes(me.id))A.buzz()}},true);
-if(host){paint(look);render();startHost()}else $('#app').innerHTML=`<div class='wait'><h1>Mitspielen</h1><div class='join'><label for='name'>Wie heißt du?</label><input id='name' maxlength='20' autocomplete='nickname' value='${esc(me.name)}'><button class='main' data-a='join'>Beitreten</button></div></div>`,peek();
+if(host){const m=location.hash.match(/^#admin=([A-Za-z0-9]{20,80})$/);if(m){save('qz-key',m[1]);history.replaceState(null,'',location.pathname)}
+KEY=load('qz-key',null);sid=load('qz-sid',null,sessionStorage)||sid;sessionStorage.removeItem('qz-sid');paint(look);KEY?boot():begin();
+addEventListener('hashchange',()=>{if(location.hash.startsWith('#admin='))location.reload()})}else $('#app').innerHTML=`<div class='wait'><h1>Mitspielen</h1><div class='join'><label for='name'>Wie heißt du?</label><input id='name' maxlength='20' autocomplete='nickname' value='${esc(me.name)}'><button class='main' data-a='join'>Beitreten</button></div></div>`,peek();
 </script>
 </body></html>
