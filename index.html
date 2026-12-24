@@ -130,7 +130,8 @@ function view(pid){const base={players:S.players,turn:S.turn,nt:S.nt,tn:S.tn,ts:
 if(q){const d=B.cats[q.c].q[q.r],sec=secretType(d.type),see=!sec||q.reveal||pid===undefined||pid===q.ex||(d.type==='x'&&!team(q).includes(pid));
 o={...q,left:q.end?Math.max(0,q.end-Date.now()):null,texts:q.reveal?q.texts:{},mine:q.texts[pid],type:d.type,text:d.q,img:see?d.img:'',opt:see?d.opt:'',a:q.reveal||(sec&&see)?d.a:''}}
 return{...base,title:B.title,vals:B.cats.map((c,i)=>c.q.map((_,r)=>val(i,r))),used:B.used,cats:B.cats.map(c=>c.name),q:o}}
-const send=()=>{for(const id in conns){const c=conns[id];if(!c.open)continue;const v=view(id);if(v.q?.img){if(c.pic===v.q.img)v.q.img=1;else c.pic=v.q.img}c.send(v)}};
+// guests: Leute auf der Namensseite, sie bekommen nur die Farben
+const guests=new Set(),send=()=>{guests.forEach(c=>c.open&&c.send({look}));for(const id in conns){const c=conns[id];if(!c.open)continue;const v=view(id);if(v.q?.img){if(c.pic===v.q.img)v.q.img=1;else c.pic=v.q.img}c.send(v)}};
 const say=t=>$('#app').innerHTML=`<div class='wait' role='status'><h1>Quizabend</h1><p>${t}</p></div>`;
 function sync(){if(S.nt&&!live().includes(S.tt))S.tt=live()[0]??0;save('qz-game',S);keep();send();render()}
 const NET=['network','server-error','socket-error','socket-closed'];
@@ -140,7 +141,8 @@ let taken=false;
 peer.on('error',e=>{if(NET.includes(e.type))return;if(e.type==='unavailable-id')taken=true;alert('Verbindungsproblem ('+e.type+'). Nur einen Host-Tab offen lassen und neu laden.')});
 // Verbundene Spieler laufen direkt weiter, nur der Vermittlungsserver fehlt: gleichen Code neu anmelden
 peer.on('disconnected',()=>{if(link){link='';render()}if(!taken)setTimeout(()=>{if(peer.destroyed)startHost();else if(peer.disconnected)peer.reconnect()},3000)});
-peer.on('connection',c=>{let id;c.on('close',()=>{if(conns[id]===c){delete conns[id];render()}});c.on('data',m=>{
+peer.on('connection',c=>{let id;c.on('close',()=>{guests.delete(c);if(conns[id]===c){delete conns[id];render()}});c.on('data',m=>{
+if(m.t==='look'){guests.add(c);c.send({look});return}
 if(m.t==='join'){if(S.banned.includes(m.id)){c.send({kick:1});return}id=String(m.id).replace(/[^a-z0-9]/g,'');conns[id]=c;if(!P(id)){const n=S.nt||2,cnt=i=>S.players.filter(p=>p.team===i).length;S.players.push({id,score:0,team:[0,1,2,3].slice(0,n).sort((a,b)=>cnt(a)-cnt(b))[0]});
 if(S.q&&S.nt)for(const k of ['locked','done'])if(mates(id).some(i=>S.q[k].includes(i)))S.q[k].push(id)}P(id).name=String(m.name).slice(0,20);S.turn=S.turn||id}
 const q=S.q;if(q&&!q.reveal&&P(id)){const type=B.cats[q.c].q[q.r].type,v=String(m.v??'').slice(0,200);
@@ -232,7 +234,10 @@ const b=oklch(l.bg),a=oklch(l.ac);set({l:Math.min(.32,Math.max(.16,b[0])),c:Math
 function tick(){const e=$('#clock'),q=host?S.q:V?.q;if(!e||!q?.end)return;const n=Math.ceil((q.end-Date.now())/1000);e.textContent=n>0?n:'Zeit um';e.classList.toggle('low',n<=5)}
 setInterval(tick,250);
 
-function connect(){say('Verbinde mit dem Host …');const peer=new Peer();let gone=false;
+// Farben des Hosts schon auf der Namensseite zeigen, bei Fehlern still weiter versuchen
+let peeker=null;function peek(){const p=peeker=new Peer();let gone=false;const again=()=>{if(gone)return;gone=true;p.destroy();if(peeker===p)setTimeout(()=>{if(peeker===p)peek()},5000)};
+p.on('error',again);p.on('open',()=>{const c=p.connect('qzabend-'+room);c.on('open',()=>c.send({t:'look'}));c.on('data',d=>{if(peeker===p&&'look'in d)paint(d.look)});c.on('close',again)})}
+function connect(){const old=peeker;peeker=null;old?.destroy();say('Verbinde mit dem Host …');const peer=new Peer();let gone=false;
 const retry=()=>{if(stop||gone)return;gone=true;peer.destroy();say('Keine Verbindung zum Host, neuer Versuch …');setTimeout(connect,3000)};
 peer.on('error',e=>{if(!(link?.open&&NET.includes(e.type)))retry()});peer.on('open',()=>{link=peer.connect('qzabend-'+room);link.on('open',()=>link.send({t:'join',...me}));link.on('close',retry);
 link.on('data',d=>{if(d.kick){stop=true;say('Der Host hat dich aus dem Spiel entfernt.');return}if(V?.q?.c!==d.q?.c||V?.q?.r!==d.q?.r||V?.q?.active!==d.q?.active)draft='';if(d.q?.img===1)d.q.img=lastPic;else if(d.q?.img)lastPic=d.q.img;V=d;if(d.q)d.q.end=d.q.left==null?0:Date.now()+d.q.left;paint(d.look);render()})})}
@@ -302,6 +307,6 @@ document.addEventListener('change',async e=>{const t=e.target;if(t.id==='f_file'
 if(t.id==='file'){try{const d=JSON.parse(await t.files[0].text());const R=d.cats[0].q.length;if(!R||R>MAXR||d.cats.length>MAXC||!d.cats.every(c=>c.q.length===R))throw 0;boards.unshift({...d,id:rid(),title:d.title||'Geladenes Brett',step:+d.step||100,mode:MODES[d.mode]?d.mode:'buzz',used:{}});sync()}catch{alert('Diese Datei ist keine Quiz-Sicherung.')}return}
 const d=t.dataset;if(t.id==='teams')setTeams(+t.value);else if(d.pteam)P(d.pteam).team=+t.value;else if(t.id==='bmode')B.mode=t.value;else if(t.id==='nt')B.nt=+t.value;else if(t.id==='clockmode')B.clock=t.value;else if(t.id==='time')B.time=+t.value;else if(t.id==='mult')B.mult=+t.value;else return;sync()});
 addEventListener('keydown',e=>{if(host)return;const t=e.target;if(t.id==='name'&&e.key==='Enter')return A.join();if(t.id==='in'){if(e.key==='Enter')$('#in').nextElementSibling.click();return}if((e.code==='Space'||e.key===' ')&&t.id!=='name'&&V?.q?.buzz){e.preventDefault();if(!e.repeat&&!V.q.locked.includes(me.id))A.buzz()}},true);
-if(host){paint(look);render();startHost()}else $('#app').innerHTML=`<div class='wait'><h1>Mitspielen</h1><div class='join'><label for='name'>Wie heißt du?</label><input id='name' maxlength='20' autocomplete='nickname' value='${esc(me.name)}'><button class='main' data-a='join'>Beitreten</button></div></div>`;
+if(host){paint(look);render();startHost()}else $('#app').innerHTML=`<div class='wait'><h1>Mitspielen</h1><div class='join'><label for='name'>Wie heißt du?</label><input id='name' maxlength='20' autocomplete='nickname' value='${esc(me.name)}'><button class='main' data-a='join'>Beitreten</button></div></div>`,peek();
 </script>
 </body></html>
