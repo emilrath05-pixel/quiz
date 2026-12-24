@@ -24,16 +24,18 @@ export async function POST(request) {
   const ok = await r.json();
   if (ok === null) return no(401, 'Bitte melde dich neu an.');
   if (!ok) return no(429, 'Für heute sind genug Bretter erstellt. Morgen geht es weiter.');
+  const why = []; // Gründe der KI-Anbieter, sieht nur wer angemeldet ist
   for (const model of MODELS) try {
     const g = await fetch('https://ai-gateway.vercel.sh/v1/chat/completions', {
       method: 'POST', signal: AbortSignal.timeout(80000),
       headers: { Authorization: 'Bearer ' + request.headers.get('x-vercel-oidc-token'), 'Content-Type': 'application/json' },
       body: JSON.stringify({ model, max_tokens: 8000, messages: [{ role: 'system', content: RULES }, { role: 'user', content: 'Thema: ' + topic }], response_format: { type: 'json_schema', json_schema: { name: 'brett', strict: true, schema: SCHEMA } } }),
     });
-    if (!g.ok) { console.error(model, g.status, (await g.text()).slice(0, 500)); continue }
+    if (!g.ok) { why.push(`${model} ${g.status} ${(await g.text()).slice(0, 300)}`); continue }
     const board = check(JSON.parse((await g.json()).choices[0].message.content));
     if (board) return Response.json({ ...board, model });
-    console.error(model, 'unvollständig');
-  } catch (e) { console.error(model, String(e)) }
-  return no(502, 'Die KI antwortet gerade nicht. Bitte versuch es gleich nochmal.');
+    why.push(model + ' unvollständig');
+  } catch (e) { why.push(`${model} ${e}`) }
+  console.error(why);
+  return Response.json({ error: 'Die KI antwortet gerade nicht. Bitte versuch es gleich nochmal.', why }, { status: 502 });
 }
