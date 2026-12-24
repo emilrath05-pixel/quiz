@@ -1,16 +1,18 @@
 <!doctype html><html lang='de'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><meta name='description' content='Quizbrett für den Spieleabend: Bretter bauen, Freunde per Link einladen und um die Wette buzzern.'><title>Quizabend</title>
 <style>
 /* Hallmark · shape: app screen · genre: playful · theme: brand · redesign: full
- * paper: oklch(28% 0.05 278) · accent: oklch(90% 0.17 98) · display: system rounded · body: system
+ * paper: oklch(32% 0.12 300) · accent: oklch(90% 0.17 98) · display: system rounded · body: system
  * nav: top bar · signature: the points board and the buzzer · states: empty, waiting, active, solved
  * axes: dark/rounded-sans/chromatic-yellow · posture: dense · contrast: pass · v2.0.0 */
 /* Hallmark · pre-emit critique: P4 H4 E4 S4 R5 V3 · weakest: V, the owner asked to keep the look, so dark and yellow stay */
 :root{color-scheme:dark;
 --s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:24px;--s6:40px;--s7:64px;
---color-paper:oklch(28% .05 278);--color-paper-2:oklch(34% .055 278);--color-paper-3:oklch(42% .065 278);
---color-ink:oklch(98% .008 280);--color-ink-2:oklch(89% .02 280);--color-muted:oklch(82% .03 280);--color-rule:oklch(56% .06 278);
---color-tile:oklch(47% .15 273);--color-tile-hover:oklch(53% .155 273);
---color-accent:oklch(90% .17 98);--color-accent-hover:oklch(94% .14 98);--color-accent-ink:oklch(22% .05 90);--color-focus:oklch(96% .01 280);
+--l:.32;--c:.12;--h:300;--al:.9;--ac:.17;--ah:98;
+--color-paper:oklch(var(--l) var(--c) var(--h));--color-paper-2:oklch(calc(var(--l) + .06) var(--c) var(--h));--color-paper-3:oklch(calc(var(--l) + .13) var(--c) var(--h));
+--color-ink:oklch(98% .008 var(--h));--color-ink-2:oklch(91% .02 var(--h));--color-muted:oklch(85% .03 var(--h));--color-rule:oklch(calc(var(--l) + .3) calc(var(--c)*.9) var(--h));
+--color-tile:oklch(calc(var(--l) + .12) calc(var(--c)*1.4) var(--h));--color-tile-hover:oklch(calc(var(--l) + .17) calc(var(--c)*1.4) var(--h));
+--color-accent:oklch(var(--al) var(--ac) var(--ah));--color-accent-hover:oklch(calc(var(--al) + .04) calc(var(--ac)*.8) var(--ah));--color-accent-ink:oklch(22% .05 var(--ah));--color-focus:oklch(96% .01 280);
+--team-0:oklch(80% .12 22);--team-1:oklch(82% .1 240);--team-2:oklch(82% .17 150);--team-3:oklch(88% .16 95);
 --color-buzz:oklch(57% .22 10);--color-buzz-edge:oklch(42% .16 10);--color-buzz-ink:oklch(98% .01 10);
 --color-ok:oklch(87% .16 155);--color-ok-bg:oklch(40% .08 160);--color-bad:oklch(85% .1 25);
 --color-shade:oklch(10% .02 280 / .7);
@@ -46,8 +48,8 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--color-accent)}
 .invite{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--s3) var(--s5)}.invite>div{flex:1 1 16rem;min-width:0}
 .list{list-style:none;margin:var(--s3) 0 0;padding:0}
 .boards li{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2) var(--s4);padding:var(--s3) 0;border-top:1px solid var(--color-rule)}.boards h3{flex:1 1 12rem;font-size:1.2rem}
-.board{display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));gap:var(--s2)}
-.board.edit{grid-template-columns:repeat(var(--cols),minmax(120px,1fr));overflow-x:auto;padding:var(--s1);margin:calc(-1*var(--s1))}
+.board{display:grid;grid-template-columns:repeat(var(--cols),minmax(52px,1fr));gap:var(--s2);overflow-x:auto;padding:var(--s1);margin:calc(-1*var(--s1))}
+.board.edit{grid-template-columns:repeat(var(--cols),minmax(120px,1fr)) 44px}.board.edit .x{padding:0}.board .addrow{grid-column:1/-1;border-style:dashed}.head{position:relative;min-width:0}.head .cat{padding-right:44px}.head .x{position:absolute;inset:0 0 auto auto;width:44px}
 .cat{display:grid;place-items:center;min-width:0;min-height:56px;padding:var(--s2) var(--s1);text-align:center;font-weight:700;line-height:1.2;overflow-wrap:anywhere;hyphens:auto}
 input.cat{width:100%}
 .tile{min-width:0;min-height:80px;padding:var(--s2) 0;border:0;background:var(--color-tile);color:var(--color-accent);font:800 1.9rem/1.1 var(--font-display);font-variant-numeric:tabular-nums}
@@ -55,6 +57,13 @@ input.cat{width:100%}
 .tile.used,.tile.used:disabled{background:var(--color-paper-2);color:var(--color-muted)}
 .tile small{display:block;margin-top:var(--s1);font:500 .875rem/1.2 var(--font-body);color:var(--color-ink-2)}.tile small.has{color:var(--color-ok)}
 .settings{display:flex;flex-wrap:wrap;gap:var(--s4) var(--s5);align-items:end}.settings label:not(.check){display:grid;gap:var(--s1)}.check{display:flex;align-items:center;gap:var(--s2);min-height:44px}
+.settings input[type=number]{width:9rem}.settings label,.settings select{min-width:0;max-width:100%}.settings .btns{flex:1 1 100%}
+.teamlist{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:var(--s2);margin-top:var(--s3)}
+.team{min-width:0;padding:var(--s3) var(--s4);border:2px solid transparent;border-top:6px solid var(--t);border-radius:var(--r);background:var(--color-paper-2)}.team.on{border-color:var(--t);background:var(--color-paper-3)}
+.team h3{color:var(--t);font-size:1.2rem}.team ul{list-style:none;margin:var(--s2) 0 0;padding:0}.people .team li{border:0;background:none;display:flex;flex-wrap:wrap;align-items:center;gap:var(--s1) var(--s2);padding:var(--s1) 0;overflow-wrap:anywhere}.team li>span:first-child{flex:1;min-width:5rem}
+.team input:not([type=number]){flex:1;min-width:0;width:100%}.pts{width:6.5rem}.name-input{margin-top:var(--s2)}
+.clock{min-width:3.5rem;text-align:center;font:800 1.44rem/1 var(--font-display);font-variant-numeric:tabular-nums;color:var(--color-ink)}.clock.low{color:var(--color-bad)}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 var(--s4);align-items:end}input[type=color]{width:100%;height:56px;min-height:56px;padding:var(--s1)!important;cursor:pointer}
 .people .list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr));gap:var(--s2)}
 .people li{padding:var(--s3) var(--s4);border:2px solid transparent;border-radius:var(--r);background:var(--color-paper-2)}
 .people li.on{border-color:var(--color-ok);background:var(--color-ok-bg)}
@@ -62,7 +71,7 @@ input.cat{width:100%}
 .people li .row{margin-top:var(--s2)}.people li .row button{padding-inline:var(--s3);font-size:.875rem}
 .q{position:fixed;inset:0;z-index:10;overflow:auto;overscroll-behavior:contain;background:var(--color-paper)}
 .qin{width:100%;max-width:880px;min-height:100%;margin-inline:auto;padding:var(--s5);display:flex;flex-direction:column;gap:var(--s5)}.qin>*{flex-shrink:0}
-.qtop{display:flex;justify-content:space-between;gap:var(--s4);color:var(--color-ink-2);font-weight:600}.qtop b{color:var(--color-accent)}
+.qtop{display:flex;align-items:center;justify-content:space-between;gap:var(--s4);color:var(--color-ink-2);font-weight:600}.qtop b{color:var(--color-accent)}
 .ask{display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;gap:var(--s4);text-align:center;margin-block:var(--s4)}
 .ask h2{font-size:clamp(1.6rem,4vw,2.6rem);white-space:pre-wrap;overflow-wrap:anywhere}.ask img{max-width:100%;max-height:42vh;border-radius:var(--r)}
 .emoji{font-size:3rem;line-height:1.2;overflow-wrap:anywhere}
@@ -85,8 +94,8 @@ fieldset{min-width:0;margin:var(--s4) 0 0;padding:0;border:0}legend{padding:0;fo
 .kinds{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:var(--s2);margin-top:var(--s2)}
 dialog .kinds label{position:relative;display:block;margin:0;padding:var(--s2) var(--s3);border:2px solid var(--color-rule);border-radius:var(--r);line-height:1.3;cursor:pointer}.kinds label:hover{background:var(--color-paper-3)}
 .kinds small{display:block;font-size:.875rem;font-weight:400;color:var(--color-ink-2)}.kinds label:has(:checked){border-color:var(--color-accent);background:var(--color-paper-3)}.kinds label:has(:focus-visible){outline:3px solid var(--color-focus);outline-offset:2px}
-.opt{display:flex;align-items:center;gap:var(--s2);margin-top:var(--s2)}@media(max-width:40rem){.kinds{grid-template-columns:repeat(2,minmax(0,1fr))}.kinds small{display:none}dialog .kinds label{padding-block:var(--s3)}.foot{flex-wrap:nowrap}.foot button{flex:1 1 auto;padding-inline:var(--s2)}}dialog .bar{flex-wrap:nowrap}dialog .bar h2{flex:1}dialog .opt input[type=radio]{flex:none;width:24px;height:24px;margin:var(--s2);accent-color:var(--color-accent)}.opt input[type=text]{flex:1;min-width:0}
-#opts button{margin-top:var(--s2)}details{margin-top:var(--s4);border-top:1px solid var(--color-rule)}summary{padding:var(--s3) 0;font-weight:600;cursor:pointer}details label:first-of-type{margin-top:0}
+.opt{display:flex;align-items:center;gap:var(--s2);margin-top:var(--s2)}@media(max-width:40rem){.kinds{grid-template-columns:repeat(2,minmax(0,1fr))}.kinds small{display:none}dialog .kinds label{padding-block:var(--s3)}.foot{flex-wrap:nowrap}.foot button{flex:1 1 auto;padding-inline:var(--s2)}}dialog .bar{flex-wrap:nowrap}dialog .bar h2{flex:1}dialog .opt input[type=radio]{flex:none;width:24px;height:24px;margin:var(--s2);accent-color:var(--color-accent)}.opt input[type=text]{flex:1;min-width:0}.opt .x{flex:none;width:44px;padding:0}.x{font-size:1.44rem;line-height:1}
+#opts>button{margin-top:var(--s2)}details{margin-top:var(--s4);border-top:1px solid var(--color-rule)}summary{padding:var(--s3) 0;font-weight:600;cursor:pointer}details label:first-of-type{margin-top:0}
 #drop{margin-top:var(--s4);padding:var(--s4);border:2px dashed var(--color-rule);border-radius:var(--r)}#drop button{margin-top:var(--s3)}#pv{max-width:100%;max-height:200px;margin-top:var(--s3);border-radius:var(--r)}
 .foot{position:sticky;bottom:calc(-1*var(--s5));display:flex;gap:var(--s2);margin:var(--s5) calc(-1*var(--s5)) calc(-1*var(--s5));padding:var(--s4) var(--s5);background:var(--color-paper-2);border-top:1px solid var(--color-rule)}
 @media(max-width:40rem){.page,.qin{padding-inline:var(--s4)}.board:not(.edit){gap:var(--s1)}.board:not(.edit) .cat{font-size:.75rem}.board:not(.edit) .tile{min-height:60px;font-size:1.2rem;border-radius:var(--s2)}}
@@ -97,25 +106,32 @@ dialog .kinds label{position:relative;display:block;margin:0;padding:var(--s2) v
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),NL=String.fromCharCode(10);
 const load=(k,d,st=localStorage)=>{try{return JSON.parse(st.getItem(k))??d}catch{return d}},save=(k,v,st=localStorage)=>{try{st.setItem(k,JSON.stringify(v));return true}catch{return false}};
 const rid=()=>Math.random().toString(36).slice(2,10),room=new URLSearchParams(location.search).get('r'),host=!room;
-const TYPES={m:'Mündlich sagen (z. B. Discord)',t:'Selbst eintippen',a:'Auswahl anklicken',s:'Alle schreiben gleichzeitig',x:'Team: erklären, ohne verbotene Wörter',e:'Team: nur mit Emojis erklären'},MODES={buzz:'Alle buzzern',others:'Alle außer dem Auswähler buzzern',turn:'Der Auswähler antwortet'},TEAMS={'':'Keine Teamfrage',random:'Zufällige Teams',fixed:'Feste Teams (unten bei den Spielern)'},N='ABCD';
+const TYPES={m:'Mündlich sagen (z. B. Discord)',t:'Selbst eintippen',a:'Auswahl anklicken',s:'Alle schreiben gleichzeitig',x:'Team: erklären, ohne verbotene Wörter',e:'Team: nur mit Emojis erklären'},MODES={buzz:'Alle buzzern',others:'Alle außer dem Auswähler buzzern',turn:'Auswähler zuerst, dann buzzern die anderen'},TEAMS={'':'Keine Teamfrage',random:'Zufällige Teams',fixed:'Feste Teams (bei den Spielern eingeteilt)'},N=['Team Rot','Team Blau','Team Grün','Team Gelb'],MAXC=12,MAXR=10;
 const KINDS={m:['Mündlich','Antwort laut sagen'],t:['Eintippen','Wer buzzert, tippt'],a:['Auswahl','Eine Antwort anklicken'],s:['Alle schreiben','Jeder tippt gleichzeitig'],x:['Tabu im Team','Erklären ohne verbotene Wörter'],e:['Emojis im Team','Nur mit Emojis erklären']};
 const opts=(o,sel)=>Object.entries(o).map(([k,l])=>`<option value='${k}' ${k===sel?'selected':''}>${l}</option>`).join('');
-const blank=()=>({name:'Kategorie',q:[0,1,2,3,4].map(()=>({type:'m',q:'',a:'',opt:'',img:'',mode:'',team:''}))});
-const fresh=()=>({id:rid(),title:'Neues Brett',step:100,minus:false,mode:'buzz',nt:2,used:{},cats:[0,1,2,3,4].map(blank)});
+const field=()=>({type:'m',q:'',a:'',opt:'',img:'',mode:'',team:'',pts:'',minus:''}),blank=(n=5)=>({name:'Kategorie',q:Array.from({length:n},field)});
+const fresh=()=>({id:rid(),title:'Neues Brett',step:100,minus:false,mode:'buzz',nt:2,used:{},cats:[0,1,2,3,4].map(()=>blank())});
 let boards=host?load('qz-boards',null):[];
 if(!boards){const o=load('qz-cfg',null);boards=o?[{...o,id:rid(),mode:'buzz',used:{}}]:[];save('qz-boards',boards)}
-let B=null,edit=false,S=load('qz-game',{players:[],turn:null,banned:[],board:null}),V=null,conns={},link='',draft='',stop=false,pic='',manage=false,lastPic='';S.q=null;
+let B=null,edit=false,S={players:[],turn:null,banned:[],board:null,nt:0,tn:[],ts:[0,0,0,0],tt:0,...load('qz-game',{})},look=load('qz-look',null),V=null,conns={},link='',draft='',stop=false,pic='',manage=false,lastPic='';S.q=null;
 let me=load('qz-me',{id:rid(),name:''},sessionStorage),code=load('qz-room',null)||rid();
 const keep=()=>{if(host&&!save('qz-boards',boards))alert('Speicher voll: Die letzte Änderung wird nicht gespeichert. Bitte ein Bild entfernen oder ein altes Brett löschen.')},P=id=>S.players.find(p=>p.id===id);
+// Punkte und Abzug: eigener Wert der Frage, sonst der vom Brett. minus war früher true/false (true = 100 %)
+const rows=()=>B.cats[0].q.length,num=(v,max)=>Math.min(max,Math.max(0,Math.round(+v)||0)),boardMinus=()=>B.minus===true?100:num(B.minus,500);
+const base=(c,r)=>num(B.cats[c].q[r].pts,99999)||(r+1)*B.step,val=(c,r)=>base(c,r)*(+B.mult||1),minusOf=x=>(x.minus??'')===''?boardMinus():num(x.minus,500),loss=(c,r)=>Math.round(val(c,r)*minusOf(B.cats[c].q[r])/100);
+// S.nt = Anzahl Teams (0 = jeder für sich). mates: alle, die gemeinsam antworten
+const tname=(v,i)=>v.tn?.[i]||N[i],mates=id=>S.nt?S.players.filter(p=>p.team===P(id).team).map(p=>p.id):[id],give=(id,n)=>{if(S.nt)S.ts[P(id).team]+=n;else P(id).score+=n};
+const live=()=>[0,1,2,3].slice(0,S.nt).filter(i=>S.players.some(p=>p.team===i)),nextLive=()=>{const l=live();return l.find(i=>i>S.tt)??l[0]??0};
+const clock=q=>q.end=+B.time?Date.now()+B.time*1000:0;
 const team=q=>q.teams?q.teams[q.active]:null,secretType=t=>t==='x'||t==='e';
 
-function view(pid){const base={players:S.players,turn:S.turn};if(!B)return base;const q=S.q;let o=null;
+function view(pid){const base={players:S.players,turn:S.turn,nt:S.nt,tn:S.tn,ts:S.ts,tt:S.tt,look};if(!B)return base;const q=S.q;let o=null;
 if(q){const d=B.cats[q.c].q[q.r],sec=secretType(d.type),see=!sec||q.reveal||pid===undefined||pid===q.ex||(d.type==='x'&&!team(q).includes(pid));
-o={...q,texts:q.reveal?q.texts:{},mine:q.texts[pid],type:d.type,text:d.q,img:see?d.img:'',opt:see?d.opt:'',a:q.reveal||(sec&&see)?d.a:''}}
-return{...base,title:B.title,step:B.step,used:B.used,cats:B.cats.map(c=>c.name),q:o}}
+o={...q,left:q.end?Math.max(0,q.end-Date.now()):null,texts:q.reveal?q.texts:{},mine:q.texts[pid],type:d.type,text:d.q,img:see?d.img:'',opt:see?d.opt:'',a:q.reveal||(sec&&see)?d.a:''}}
+return{...base,title:B.title,vals:B.cats.map((c,i)=>c.q.map((_,r)=>val(i,r))),used:B.used,cats:B.cats.map(c=>c.name),q:o}}
 const send=()=>{for(const id in conns){const c=conns[id];if(!c.open)continue;const v=view(id);if(v.q?.img){if(c.pic===v.q.img)v.q.img=1;else c.pic=v.q.img}c.send(v)}};
 const say=t=>$('#app').innerHTML=`<div class='wait' role='status'><h1>Quizabend</h1><p>${t}</p></div>`;
-function sync(){save('qz-game',S);keep();send();render()}
+function sync(){if(S.nt&&!live().includes(S.tt))S.tt=live()[0]??0;save('qz-game',S);keep();send();render()}
 const NET=['network','server-error','socket-error','socket-closed'];
 function startHost(){save('qz-room',code);const peer=new Peer('qzabend-'+code);
 peer.on('open',()=>{link=location.origin+location.pathname+'?r='+code;render()});
@@ -124,85 +140,122 @@ peer.on('error',e=>{if(NET.includes(e.type))return;if(e.type==='unavailable-id')
 // Verbundene Spieler laufen direkt weiter, nur der Vermittlungsserver fehlt: gleichen Code neu anmelden
 peer.on('disconnected',()=>{if(link){link='';render()}if(!taken)setTimeout(()=>{if(peer.destroyed)startHost();else if(peer.disconnected)peer.reconnect()},3000)});
 peer.on('connection',c=>{let id;c.on('close',()=>{if(conns[id]===c){delete conns[id];render()}});c.on('data',m=>{
-if(m.t==='join'){if(S.banned.includes(m.id)){c.send({kick:1});return}id=String(m.id).replace(/[^a-z0-9]/g,'');conns[id]=c;if(!P(id))S.players.push({id,score:0,team:S.players.length%2});P(id).name=String(m.name).slice(0,20);S.turn=S.turn||id}
+if(m.t==='join'){if(S.banned.includes(m.id)){c.send({kick:1});return}id=String(m.id).replace(/[^a-z0-9]/g,'');conns[id]=c;if(!P(id)){const n=S.nt||2,cnt=i=>S.players.filter(p=>p.team===i).length;S.players.push({id,score:0,team:[0,1,2,3].slice(0,n).sort((a,b)=>cnt(a)-cnt(b))[0]});
+if(S.q&&S.nt)for(const k of ['locked','done'])if(mates(id).some(i=>S.q[k].includes(i)))S.q[k].push(id)}P(id).name=String(m.name).slice(0,20);S.turn=S.turn||id}
 const q=S.q;if(q&&!q.reveal&&P(id)){const type=B.cats[q.c].q[q.r].type,v=String(m.v??'').slice(0,200);
-if(m.t==='buzz'&&q.buzz&&!q.locked.includes(id)){q.who=id;q.buzz=false}
+if(m.t==='buzz'&&q.buzz&&!q.locked.includes(id)){q.who=id;q.wt=S.nt?P(id).team:null;q.buzz=false;clock(q)}
 if(m.t==='emo'&&type==='e'&&q.ex===id)q.emoji=v.replace(/[\p{L}\p{N}]/gu,'');
-if(m.t==='ans'&&(q.teams?team(q).includes(id)&&id!==(secretType(type)?q.ex:''):type==='s'?!q.done.includes(id):q.who===id))q.texts[id]=v}
+if(m.t==='ans'&&(q.teams?team(q).includes(id)&&id!==(secretType(type)?q.ex:''):type==='s'?!q.done.includes(id):S.nt?q.wt===P(id).team:q.who===id))q.texts[id]=v}
 sync()})})}
-function makeTeams(kind){let t=[];if(kind==='fixed')t=[0,1,2,3].map(n=>S.players.filter(p=>(p.team||0)===n).map(p=>p.id));
-else{const ids=S.players.map(p=>p.id).sort(()=>Math.random()-.5),n=B.nt||2;for(let i=0;i<n;i++)t.push(ids.filter((_,k)=>k%n===i))}return t.filter(x=>x.length)}
+function makeTeams(q,kind){let t;if(S.nt||kind==='fixed')t=[0,1,2,3].map(n=>[S.players.filter(p=>(p.team||0)===n).map(p=>p.id),n,tname(S,n)]);
+else{const ids=S.players.map(p=>p.id).sort(()=>Math.random()-.5),n=B.nt||2;t=Array.from({length:n},(_,i)=>[ids.filter((_,k)=>k%n===i),i,'Team '+(i+1)])}
+t=t.filter(x=>x[0].length);q.teams=t.map(x=>x[0]);q.tix=t.map(x=>x[1]);q.names=t.map(x=>x[2]);q.active=S.nt?Math.max(0,q.tix.indexOf(S.tt)):0}
 const anyOf=a=>a[Math.floor(Math.random()*a.length)];
 function openQ(c,r){const d=B.cats[c].q[r],mode=d.mode||B.mode,kind=d.team||(secretType(d.type)?'random':'');
-const q={c,r,who:null,buzz:false,locked:[],done:[],texts:{},reveal:false,emoji:''};
-if(kind){if(!S.players.length){alert('Für eine Teamfrage müssen Spieler dabei sein.');return}q.teams=makeTeams(kind);q.active=0;q.ex=anyOf(q.teams[0])}
-else if(d.type!=='s'){q.who=mode==='turn'&&P(S.turn)?S.turn:null;q.buzz=!q.who;if(mode==='others'&&S.players.length>1&&S.turn)q.locked=[S.turn]}
+const q={c,r,who:null,wt:null,end:0,buzz:false,locked:[],done:[],texts:{},reveal:false,emoji:''};
+if(kind){if(!S.players.length){alert('Für eine Teamfrage müssen Spieler dabei sein.');return}makeTeams(q,kind);q.ex=anyOf(team(q));clock(q)}
+else if(d.type==='s')clock(q);else if(S.nt){if(mode==='turn'&&live().length){q.wt=S.tt;clock(q)}else q.buzz=true;if(mode==='others'&&live().length>1)q.locked=S.players.filter(p=>p.team===S.tt).map(p=>p.id)}
+else{q.who=mode==='turn'&&P(S.turn)?S.turn:null;q.buzz=!q.who;if(q.who)clock(q);if(mode==='others'&&S.players.length>1&&S.turn)q.locked=[S.turn]}
 S.q=q;draft='';sync()}
-function judge(id,ok){const q=S.q,p=P(id),v=(q.r+1)*B.step;if(ok)p.score+=v;else if(B.minus)p.score-=v;
-if(B.cats[q.c].q[q.r].type==='s')q.done.push(id);else if(ok){q.reveal=true;q.buzz=false;S.turn=id}else{q.locked.push(id);delete q.texts[id];q.who=null;q.buzz=S.players.some(p=>!q.locked.includes(p.id))}sync()}
-function nextTeam(i){const q=S.q;q.active=i;q.ex=anyOf(q.teams[i]);q.texts={};q.emoji='';sync()}
+function judge(id,ok){const q=S.q,u=mates(id);give(id,ok?val(q.c,q.r):-loss(q.c,q.r));
+if(B.cats[q.c].q[q.r].type==='s')q.done.push(...u);else{q.end=0;if(ok){q.reveal=true;q.buzz=false;S.turn=id}else{q.locked.push(...u);u.forEach(i=>delete q.texts[i]);q.who=q.wt=null;q.buzz=S.players.some(p=>!q.locked.includes(p.id))}}sync()}
+function teamScore(n){const t=team(S.q);if(S.nt)give(t[0],n);else t.forEach(i=>give(i,n))}
+function nextTeam(i){const q=S.q;q.active=i;q.ex=anyOf(q.teams[i]);q.texts={};q.emoji='';clock(q);sync()}
+function zero(){S.players.forEach(p=>p.score=0);S.ts=[0,0,0,0];S.tt=live()[0]??0}
+// Beim Wechsel auf ein anderes Brett Punkte mitnehmen (zweite Runde) oder neu anfangen
+function play(){if(S.board!==B.id&&(S.players.some(p=>p.score)||S.ts.some(Boolean))&&!confirm('Punkte vom letzten Brett mitnehmen?'+NL+NL+'OK: Punkte bleiben stehen.'+NL+'Abbrechen: Alle starten bei 0.'))zero();S.board=B.id;edit=false}
+// Gespielte Felder mitschieben, wenn eine Kategorie (axis 0) oder Zeile (axis 1) verschwindet
+function shift(axis,n){const u={};for(const k in B.used){const p=k.split('-').map(Number);if(p[axis]===n)continue;if(p[axis]>n)p[axis]--;u[p.join('-')]=1}B.used=u}
+const filled=l=>l.some(x=>x.q||x.a||x.img||x.opt);
 
 function preview(){const i=$('#pv'),n=$('#pvmsg');i.hidden=true;n.textContent=pic?'Bild wird geprüft …':'Noch kein Bild';if(!pic)return;i.onload=()=>{i.hidden=false;n.textContent=''};i.onerror=()=>n.textContent='Das ist kein direkter Bild-Link. Lade das Bild lieber hoch.';i.src=pic}
 async function takeFile(f){if(!f||!f.type.startsWith('image/'))return;try{const b=await createImageBitmap(f),s=Math.min(1,900/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=b.width*s;c.height=b.height*s;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(b,0,0,c.width,c.height);pic=c.toDataURL('image/jpeg',.75);$('#f_link').value='';preview()}catch{alert('Dieses Bildformat kann der Browser nicht lesen. Nimm JPG oder PNG.')}}
 function fit(){const t=$('#f_type').value,sec=secretType(t),box=k=>$('#f_'+k).parentNode;
 box('a').firstChild.data=sec?'Geheimer Begriff':'Richtige Antwort';box('a').hidden=t==='a';box('opt').hidden=t!=='x';$('#opts').hidden=t!=='a';
 $('#f_team').options[0].text=sec?'Zufällige Teams (Standard)':TEAMS[''];box('mode').hidden=sec||t==='s'||!!$('#f_team').value}
-const optRow=(v,on)=>`<div class='opt'><input type='radio' name='right' aria-label='Das ist die richtige Antwort' ${on?'checked':''}><input type='text' aria-label='Antwortmöglichkeit' value='${esc(v)}'></div>`;
+const optRow=(v,on)=>`<div class='opt'><input type='radio' name='right' aria-label='Das ist die richtige Antwort' ${on?'checked':''}><input type='text' aria-label='Antwortmöglichkeit' value='${esc(v)}'><button type='button' class='quiet x' data-a='delopt' aria-label='Diese Antwort entfernen' title='Diese Antwort entfernen'>×</button></div>`;
+function optCount(){const b=document.querySelectorAll('.opt .x');b.forEach(x=>x.disabled=b.length<3)}
+function worth(){const p=num($('#f_pts').value,99999)*(+B.mult||1),m=num($('#f_minus').value,500);$('#worth').textContent=`Richtig: plus ${p}. Falsch: ${m?'minus '+Math.round(p*m/100):'kein Abzug'}.${+B.mult>1?' Das Brett zählt '+MULT[B.mult].toLowerCase()+'.':''}`}
 // Zeilen in die bisherigen Felder schreiben, damit gespeicherte Bretter gleich bleiben
 function readOpts(){const rows=[...document.querySelectorAll('.opt')].map(e=>[e.children[0].checked,e.children[1].value.trim()]);$('#f_opt').value=rows.map(x=>x[1]).filter(Boolean).join(NL);const x=rows.find(x=>x[0]);if(x)$('#f_a').value=x[1]}
 function editQ(c,r){const x=B.cats[c].q[r],d=$('#dlg'),area=(k,l,n)=>`<label>${l}<textarea id='f_${k}' rows='${n}'>${esc(x[k])}</textarea></label>`,sel=(k,l,o)=>`<label>${l}<select id='f_${k}'>${opts(o,x[k]||'')}</select></label>`;pic=x.img||'';
-const list=x.opt.split(NL).filter(Boolean),hit=list.indexOf(x.a),last=c===B.cats.length-1&&r===4;
-d.innerHTML=`<div class='bar'><h2 id='dlgh'>${esc(B.cats[c].name)}, ${(r+1)*B.step} Punkte</h2><button type='button' class='quiet' data-a='shut'>Abbrechen</button></div>
+const list=x.opt.split(NL).filter(Boolean),hit=list.indexOf(x.a),last=c===B.cats.length-1&&r===rows()-1;
+d.innerHTML=`<div class='bar'><h2 id='dlgh'>${esc(B.cats[c].name)}, Frage ${r+1}</h2><button type='button' class='quiet' data-a='shut'>Abbrechen</button></div>
+<div class='two'><label>Punkte<input id='f_pts' type='number' inputmode='numeric' min='1' max='99999' step='50' value='${base(c,r)}'></label><label>Minuspunkte %<input id='f_minus' type='number' inputmode='numeric' min='0' max='500' step='25' value='${minusOf(x)}'></label></div><p id='worth' class='muted small' role='status'></p>
 <fieldset><legend>Wie wird geantwortet?</legend><div class='kinds'>${Object.entries(KINDS).map(([k,[n,t]])=>`<label><input class='vh' type='radio' name='kind' value='${k}' ${k===x.type?'checked':''}>${n}<small>${t}</small></label>`).join('')}</div></fieldset><input type='hidden' id='f_type' value='${esc(x.type)}'>
 ${area('q','Frage oder Aufgabe (sehen alle)',2)}${area('a','Richtige Antwort',1)}${area('opt','Verbotene Wörter, eines pro Zeile',4)}
-<fieldset id='opts'><legend>Antworten, markiere die richtige</legend>${x.type==='a'&&x.a&&hit<0?`<p class='muted small'>Bisher eingetragen: ${esc(x.a)}</p>`:''}${[...list,'','','',''].slice(0,Math.max(4,list.length)).map((o,i)=>optRow(o,i===hit)).join('')}<button type='button' class='quiet' data-a='addopt'>Weitere Antwort</button></fieldset>
+<fieldset id='opts'><legend>Antworten, markiere die richtige</legend>${x.type==='a'&&x.a&&hit<0?`<p class='muted small'>Bisher eingetragen: ${esc(x.a)}</p>`:''}${(list.length>1?list:[...list,'','','',''].slice(0,4)).map((o,i)=>optRow(o,i===hit)).join('')}<button type='button' class='quiet' data-a='addopt'>Weitere Antwort</button></fieldset>
 <details ${pic?'open':''}><summary>Bild</summary><div id='drop'><label>Hier hineinziehen oder auswählen<input type='file' id='f_file' accept='image/*'></label><label>Oder Bild-Link<input id='f_link' type='url' value='${esc(pic.startsWith('data:')?'':pic)}'></label><img id='pv' alt='Vorschau' hidden><div id='pvmsg' class='muted small' role='status'></div><button type='button' data-a='nopic'>Bild entfernen</button></div></details>
 <details ${x.team||x.mode?'open':''}><summary>Teams und Buzzer</summary>${sel('team','Teamfrage?',TEAMS)}${sel('mode','Wer darf antworten?',{'':'Wie beim Brett eingestellt',...MODES})}</details>
-<div class='foot'><button type='button' class='main' data-a='saveq' data-c='${c}' data-r='${r}'>Speichern</button>${last?'':`<button type='button' data-a='saveq' data-c='${c}' data-r='${r}' data-next='1'>Speichern und weiter</button>`}</div>`;d.scrollTop=0;fit();d.showModal();document.body.style.overflow='hidden';preview()}
+<div class='foot'><button type='button' class='main' data-a='saveq' data-c='${c}' data-r='${r}'>Speichern</button>${last?'':`<button type='button' data-a='saveq' data-c='${c}' data-r='${r}' data-next='1'>Speichern und weiter</button>`}</div>`;d.scrollTop=0;fit();optCount();worth();d.showModal();document.body.style.overflow='hidden';preview()}
 
 const A={
-new(){B=fresh();boards.unshift(B);edit=true;S.q=null;S.players.forEach(p=>p.score=0);S.board=B.id;sync()},
-open(t){B=boards.find(b=>b.id===t.id);B.used=B.used||{};edit=!!t.edit;if(S.board!==B.id)S.players.forEach(p=>p.score=0);S.board=B.id;sync()},
+new(){B=fresh();boards.unshift(B);edit=true;S.q=null;sync()},
+open(t){B=boards.find(b=>b.id===t.id);B.used=B.used||{};edit=!!t.edit;if(!edit)play();sync()},
 del(t){if(confirm('Dieses Brett wirklich löschen?')){boards=boards.filter(b=>b.id!==t.id);sync()}},
-home(){B=null;S.q=null;sync()},mode(){edit=!edit;sync()},
-reset(){if(confirm('Punkte und Felder zurücksetzen?')){B.used={};S.players.forEach(p=>p.score=0);sync()}},
+home(){B=null;S.q=null;sync()},mode(){if(edit)play();else edit=true;sync()},
+reset(){if(confirm('Punkte und Felder zurücksetzen?')){B.used={};zero();sync()}},
 tile(t){edit?editQ(+t.c,+t.r):openQ(+t.c,+t.r)},
-addopt(){$('#opts .opt:last-of-type').insertAdjacentHTML('afterend',optRow('',false));$('#opts .opt:last-of-type').lastChild.focus()},
-saveq(t){if($('#f_type').value==='a')readOpts();const x=B.cats[t.c].q[t.r];for(const k of ['q','a','opt','type','mode','team'])x[k]=$('#f_'+k).value;x.img=pic;$('#dlg').close();sync();if(t.next){const n=+t.c*5+ +t.r+1;editQ(Math.floor(n/5),n%5)}},
+addcat(){B.cats.push(blank(rows()));sync();$('.board').scrollLeft=1e4;$(`[data-cat="${B.cats.length-1}"]`).select()},
+delcat(t){const c=+t.c;if(filled(B.cats[c].q)&&!confirm(`Kategorie "${B.cats[c].name}" mit allen Fragen löschen?`))return;B.cats.splice(c,1);shift(0,c);sync()},
+addrow(){B.cats.forEach(c=>c.q.push(field()));sync()},
+delrow(t){const r=+t.r;if(filled(B.cats.map(c=>c.q[r]))&&!confirm(`Zeile ${r+1} mit allen Fragen löschen?`))return;B.cats.forEach(c=>c.q.splice(r,1));shift(1,r);sync()},
+duell(){B.mode='turn';B.minus=50;B.time=30;if(!S.nt)setTeams(2);sync()},
+shuffle(){S.players.map(p=>p).sort(()=>Math.random()-.5).forEach((p,i)=>p.team=i%S.nt);sync()},
+teamturn(t){S.tt=+t.id;sync()},again(){clock(S.q);sync()},
+look(){const l={...LOOK,...look},d=$('#dlg');d.innerHTML=`<div class='bar'><h2 id='dlgh'>Einstellungen</h2><button type='button' class='main' data-a='shut'>Fertig</button></div><div class='two'><label>Hintergrund<input type='color' id='l_bg' value='${l.bg}'></label><label>Akzentfarbe<input type='color' id='l_ac' value='${l.ac}'></label></div><p class='muted small' style='margin-block:var(--s3)'>Gilt für alle Bretter und auch bei deinen Mitspielern. Sehr helle Hintergründe werden abgedunkelt, damit die Schrift lesbar bleibt.</p><div class='row'><button type='button' data-a='nolook'>Standardfarben</button></div>`;d.showModal();document.body.style.overflow='hidden'},
+nolook(){look=null;save('qz-look',look);paint(look);$('#l_bg').value=LOOK.bg;$('#l_ac').value=LOOK.ac;send()},
+delopt(t,el){const o=el.closest('.opt');if(o.children[0].checked)$('#f_a').value='';const n=o.nextElementSibling;o.remove();optCount();(n?.classList.contains('opt')?n:$('.opt')).children[1].focus()},
+addopt(){$('#opts .opt:last-of-type').insertAdjacentHTML('afterend',optRow('',false));optCount();$('#opts .opt:last-of-type').children[1].focus()},
+saveq(t){if($('#f_type').value==='a')readOpts();const x=B.cats[t.c].q[t.r];for(const k of ['q','a','opt','type','mode','team'])x[k]=$('#f_'+k).value;x.img=pic;const p=num($('#f_pts').value,99999),m=$('#f_minus').value;x.pts=!p||p===(+t.r+1)*B.step?'':p;x.minus=m===''||num(m,500)===boardMinus()?'':num(m,500);$('#dlg').close();sync();if(t.next){const R=rows(),n=+t.c*R+ +t.r+1;editQ(Math.floor(n/R),n%R)}},
 nopic(){pic='';$('#f_link').value='';$('#f_file').value='';preview()},
 manage(){manage=!manage;render()},
-shut(){$('#dlg').close()},turn(t){S.turn=t.id;sync()},team(t){const p=P(t.id);p.team=((p.team||0)+1)%4;sync()},
-kick(t){if(!confirm('Spieler entfernen?'))return;conns[t.id]?.send({kick:1});delete conns[t.id];S.banned.push(t.id);S.players=S.players.filter(p=>p.id!==t.id);if(S.turn===t.id)S.turn=S.players[0]?.id;const q=S.q;if(q){delete q.texts[t.id];if(q.who===t.id){q.who=null;q.buzz=true}if(q.teams){q.teams=q.teams.map(a=>a.filter(i=>i!==t.id)).filter(a=>a.length);if(!q.teams.length)S.q=null;else{q.active%=q.teams.length;if(!team(q).includes(q.ex))q.ex=team(q)[0]}}}sync()},
+shut(){$('#dlg').close()},turn(t){S.turn=t.id;sync()},
+kick(t){if(!confirm('Spieler entfernen?'))return;conns[t.id]?.send({kick:1});delete conns[t.id];S.banned.push(t.id);S.players=S.players.filter(p=>p.id!==t.id);if(S.turn===t.id)S.turn=S.players[0]?.id;const q=S.q;if(q){delete q.texts[t.id];if(q.who===t.id){q.who=null;if(!S.nt||!S.players.some(p=>p.team===q.wt)){q.wt=null;q.end=0;q.buzz=true}}if(q.teams){q.teams=q.teams.map(a=>a.filter(i=>i!==t.id));const ok=q.teams.map(a=>a.length>0);for(const k of ['teams','tix','names'])q[k]=q[k].filter((_,i)=>ok[i]);if(!q.teams.length)S.q=null;else{q.active%=q.teams.length;if(!team(q).includes(q.ex))q.ex=team(q)[0]}}}sync()},
 right(t){judge(t.id,true)},wrong(t){judge(t.id,false)},
-tright(){const q=S.q;team(q).forEach(i=>P(i).score+=(q.r+1)*B.step);q.reveal=true;sync()},
-twrong(){const q=S.q;if(B.minus)team(q).forEach(i=>P(i).score-=(q.r+1)*B.step);nextTeam((q.active+1)%q.teams.length)},
+tright(){const q=S.q;teamScore(val(q.c,q.r));q.reveal=true;q.end=0;sync()},
+twrong(){const q=S.q;teamScore(-loss(q.c,q.r));nextTeam((q.active+1)%q.teams.length)},
 pickteam(t){nextTeam(+t.id)},explainer(t){S.q.ex=t.id;S.q.emoji='';sync()},
-show(){S.q.reveal=true;S.q.buzz=false;sync()},done(){B.used[S.q.c+'-'+S.q.r]=1;S.q=null;sync()},cancel(){S.q=null;sync()},
+show(){S.q.reveal=true;S.q.buzz=false;S.q.end=0;sync()},done(){B.used[S.q.c+'-'+S.q.r]=1;S.q=null;if(S.nt)S.tt=nextLive();sync()},cancel(){S.q=null;sync()},
 copy(){navigator.clipboard.writeText(link).then(()=>{const b=$('[data-a=copy]');if(b)b.textContent='Kopiert'}).catch(()=>prompt('Link kopieren:',link))},
 export(t){const b=boards.find(b=>b.id===t.id),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(b)]));a.download='quizbrett.json';a.click()},
 join(){const n=$('#name').value.trim();if(!n)return;me.name=n;save('qz-me',me,sessionStorage);connect()},
 buzz(){link.send({t:'buzz'})},pick(t){link.send({t:'ans',v:V.q.opt.split(NL).filter(Boolean)[t.id]})},ans(){link.send({t:'ans',v:$('#in').value})},emo(){link.send({t:'emo',v:$('#in').value})}};
 
+function setTeams(n){S.nt=n;if(n)S.players.forEach((p,i)=>{if(!(p.team<n))p.team=i%n})}
+// Zwei Hex-Farben in Helligkeit, Sättigung und Farbton zerlegen, der Rest passiert im CSS
+const LOOK={bg:'#3e1e65',ac:'#fcde3d'},MULT={1:'Normal',2:'Doppelt',3:'Dreifach'};
+function oklch(hex){const [r,g,b]=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4),l=Math.cbrt(.4122214708*r+.5363325363*g+.0514459929*b),m=Math.cbrt(.2119034982*r+.6806995451*g+.1073969566*b),s=Math.cbrt(.0883024619*r+.2817188376*g+.6299787005*b),A=1.9779984951*l-2.428592205*m+.4505937099*s,Z=.0259040371*l+.7827717662*m-.808675766*s;return[.2104542553*l+.793617785*m-.0040720468*s,Math.hypot(A,Z),Math.atan2(Z,A)*180/Math.PI]}
+let painted='';function paint(l){const k=JSON.stringify(l||null);if(k===painted)return;painted=k;const st=document.documentElement.style,hex=x=>/^#[0-9a-f]{6}$/i.test(x),set=(o)=>{for(const n in o)st.setProperty('--'+n,o[n])};
+if(!l||!hex(l.bg)||!hex(l.ac)){for(const n of ['l','c','h','al','ac','ah'])st.removeProperty('--'+n);return}
+const b=oklch(l.bg),a=oklch(l.ac);set({l:Math.min(.32,Math.max(.16,b[0])),c:Math.min(.12,b[1]),h:b[2],al:Math.max(.86,a[0]),ac:Math.min(.17,a[1]),ah:a[2]})}
+function tick(){const e=$('#clock'),q=host?S.q:V?.q;if(!e||!q?.end)return;const n=Math.ceil((q.end-Date.now())/1000);e.textContent=n>0?n:'Zeit um';e.classList.toggle('low',n<=5)}
+setInterval(tick,250);
+
 function connect(){say('Verbinde mit dem Host …');const peer=new Peer();let gone=false;
 const retry=()=>{if(stop||gone)return;gone=true;peer.destroy();say('Keine Verbindung zum Host, neuer Versuch …');setTimeout(connect,3000)};
 peer.on('error',e=>{if(!(link?.open&&NET.includes(e.type)))retry()});peer.on('open',()=>{link=peer.connect('qzabend-'+room);link.on('open',()=>link.send({t:'join',...me}));link.on('close',retry);
-link.on('data',d=>{if(d.kick){stop=true;say('Der Host hat dich aus dem Spiel entfernt.');return}if(V?.q?.c!==d.q?.c||V?.q?.r!==d.q?.r||V?.q?.active!==d.q?.active)draft='';if(d.q?.img===1)d.q.img=lastPic;else if(d.q?.img)lastPic=d.q.img;V=d;render()})})}
+link.on('data',d=>{if(d.kick){stop=true;say('Der Host hat dich aus dem Spiel entfernt.');return}if(V?.q?.c!==d.q?.c||V?.q?.r!==d.q?.r||V?.q?.active!==d.q?.active)draft='';if(d.q?.img===1)d.q.img=lastPic;else if(d.q?.img)lastPic=d.q.img;V=d;if(d.q)d.q.end=d.q.left==null?0:Date.now()+d.q.left;paint(d.look);render()})})}
 
-function people(v){const on=p=>v.q?(v.q.teams?v.q.teams[v.q.active].includes(p.id):v.q.who===p.id):v.turn===p.id;
-return `<section class='people'><div class='bar'><h2>Spieler (${v.players.length})</h2>${host&&v.players.length?`<button class='quiet' data-a='manage'>${manage?'Verwalten beenden':'Spieler verwalten'}</button>`:''}</div>${v.players.length?`<ul class='list'>${v.players.map(p=>{const tags=[v.turn===p.id?'wählt aus':'',host&&!conns[p.id]?'offline':'',!host&&p.id===me.id?'das bist du':''].filter(Boolean).join(', ');
-return `<li class='${on(p)?'on':''}'><div class='who'><span>${esc(p.name)}</span><b>${p.score}</b></div>${tags?`<div class='muted small'>${tags}</div>`:''}${host&&manage?`<div class='row'><button data-a='team' data-id='${p.id}'>Team ${N[p.team||0]}</button><button data-a='turn' data-id='${p.id}'>Wählt aus</button><button class='bad' data-a='kick' data-id='${p.id}'>Entfernen</button></div>`:''}</li>`}).join('')}</ul>`:`<p class='muted'>Noch niemand da. Schick deinen Freunden den Link.</p>`}</section>`}
+function people(v){const on=p=>v.q?(v.q.teams?v.q.teams[v.q.active].includes(p.id):v.q.who===p.id):v.turn===p.id,free=host&&!v.q;
+const tags=p=>[!v.nt&&v.turn===p.id?'wählt aus':'',host&&!conns[p.id]?'offline':'',!host&&p.id===me.id?'das bist du':''].filter(Boolean).join(', ');
+const pickTeam=p=>`<select data-pteam='${p.id}' aria-label='Team von ${esc(p.name)}'>${N.slice(0,v.nt||4).map((_,i)=>`<option value='${i}' ${i===(p.team||0)?'selected':''}>${esc(tname(v,i))}</option>`).join('')}</select>`,kick=p=>`<button class='bad' data-a='kick' data-id='${p.id}'>Entfernen</button>`,pts=(k,n,l)=>`<input class='pts' type='number' step='50' ${k} value='${+n}' aria-label='Punkte von ${esc(l)}'>`;
+const teams=()=>`<div class='teamlist'>${N.slice(0,v.nt).map((_,i)=>{const act=v.q?(v.q.teams?v.q.tix[v.q.active]===i:v.q.wt===i):v.tt===i,ps=v.players.filter(p=>p.team===i),n=tname(v,i);
+return `<section class='team ${act?'on':''}' style='--t:var(--team-${i})'><div class='who'><h3>${esc(n)}</h3>${free&&manage?pts(`data-ts='${i}'`,v.ts[i],n):`<b>${+v.ts[i]}</b>`}</div>${act&&!v.q?`<div class='small'>wählt aus</div>`:''}${free&&manage?`<input class='name-input' data-tn='${i}' maxlength='24' aria-label='Name von ${N[i]}' value='${esc(n)}'>`:''}<ul>${ps.map(p=>`<li><span>${esc(p.name)}${tags(p)?` <span class='muted small'>${tags(p)}</span>`:''}</span>${free?pickTeam(p):''}${free&&manage?kick(p):''}</li>`).join('')||`<li class='muted'>Noch niemand</li>`}</ul>${free&&manage&&ps.length?`<button data-a='teamturn' data-id='${i}'>Wählt als Nächstes aus</button>`:''}</section>`}).join('')}</div>`;
+return `<section class='people'><div class='bar'><h2>Spieler (${v.players.length})</h2>${free?`<div class='row'><select id='teams' aria-label='Mit Teams spielen?'>${opts({0:'Ohne Teams',2:'2 Teams',3:'3 Teams',4:'4 Teams'},String(v.nt))}</select>${v.nt&&v.players.length?`<button data-a='shuffle'>Zufällig verteilen</button>`:''}${v.players.length?`<button class='quiet' data-a='manage'>${manage?'Verwalten beenden':'Spieler verwalten'}</button>`:''}</div>`:''}</div>${v.nt?teams():v.players.length?`<ul class='list'>${v.players.map(p=>`<li class='${on(p)?'on':''}'><div class='who'><span>${esc(p.name)}</span>${free&&manage?pts(`data-score='${p.id}'`,p.score,p.name):`<b>${+p.score}</b>`}</div>${tags(p)?`<div class='muted small'>${tags(p)}</div>`:''}${free&&manage?`<div class='row'>${pickTeam(p)}<button data-a='turn' data-id='${p.id}'>Wählt aus</button>${kick(p)}</div>`:''}</li>`).join('')}</ul>`:''}${v.players.length?'':`<p class='muted'>Noch niemand da. Schick deinen Freunden den Link.</p>`}</section>`}
 function status(v,mine,isEx,inTeam,name){const q=v.q;
 if(q.reveal)return['Aufgelöst'];
-if(q.teams){if(host||!inTeam)return[`Team ${q.active+1} ist dran`];return[isEx?'Du erklärst, dein Team rät':'Dein Team ist dran',1]}
+if(q.teams){if(host||!inTeam)return[`${esc(q.names[q.active])} ist dran`];return[isEx?'Du erklärst, dein Team rät':'Dein Team ist dran',1]}
 if(q.type==='s')return host?['Alle schreiben gleichzeitig']:q.done.includes(me.id)?['Deine Antwort ist gewertet']:q.mine?['Abgeschickt, du kannst sie noch ändern']:['Schreib deine Antwort',1];
+if(v.nt&&q.wt!=null)return mine?[q.type==='m'?'Dein Team ist dran, sagt eure Antwort':'Dein Team ist dran',1]:[esc(tname(v,q.wt))+' ist dran'+(q.who?' ('+name(q.who)+' hat gebuzzert)':'')];
 if(q.who)return mine?[q.type==='m'?'Du bist dran, sag deine Antwort':'Du bist dran',1]:[name(q.who)+' ist dran'];
 if(q.buzz)return host?['Buzzer ist offen']:q.locked.includes(me.id)?['Du darfst hier nicht buzzern']:['Weißt du es? Dann drück den Buzzer!',1];
 return[host?'Niemand kann mehr antworten':'Warte auf den Host']}
-function question(v){const q=v.q,name=id=>esc(v.players.find(p=>p.id===id)?.name),T=team(q),sec=secretType(q.type),inTeam=!!T&&T.includes(me.id),isEx=sec&&q.ex===me.id;
-const mine=!host&&!q.reveal&&(T?inTeam&&!isEx:q.type==='s'?!q.done.includes(me.id):q.who===me.id),list=q.opt.split(NL).filter(Boolean),[st,go]=status(v,mine,isEx,inTeam,name);
+function question(v){const q=v.q,name=id=>esc(v.players.find(p=>p.id===id)?.name),T=team(q),sec=secretType(q.type),inTeam=!!T&&T.includes(me.id),my=v.players.find(p=>p.id===me.id)?.team,isEx=sec&&q.ex===me.id;
+const mine=!host&&!q.reveal&&(T?inTeam&&!isEx:q.type==='s'?!q.done.includes(me.id):v.nt?q.wt===my:q.who===me.id),list=q.opt.split(NL).filter(Boolean),[st,go]=status(v,mine,isEx,inTeam,name);
 const texts=o=>Object.entries(o).map(([i,t])=>`<li>${name(i)}: ${esc(t)}</li>`).join('');
-let h=`<div class='q'><div class='qin'><div class='qtop'><span>${esc(v.cats[q.c])}</span><b>${(q.r+1)*v.step} Punkte</b></div><div class='ask'><h2>${esc(q.text||(sec?'Ratet den Begriff!':'Noch keine Frage eingetragen.'))}</h2>${q.img?`<img src='${esc(q.img)}' alt='Bild zur Frage'>`:''}</div><div class='do'><p class='status ${go?'go':''}' role='status'>${st}</p>`;
-if(T){h+=`<div class='teams'>${q.teams.map((t,i)=>`<div class='${i===q.active?'on':''}'>Team ${i+1}: ${t.map(name).join(', ')}</div>`).join('')}</div>`;
+let h=`<div class='q'><div class='qin'><div class='qtop'><span>${esc(v.cats[q.c])}</span>${q.end?`<span id='clock' class='clock' role='timer' aria-label='Restzeit'></span>`:''}<b>${v.vals[q.c][q.r]} Punkte</b></div><div class='ask'><h2>${esc(q.text||(sec?'Ratet den Begriff!':'Noch keine Frage eingetragen.'))}</h2>${q.img?`<img src='${esc(q.img)}' alt='Bild zur Frage'>`:''}</div><div class='do'><p class='status ${go?'go':''}' role='status'>${st}</p>`;
+if(T){h+=`<div class='teams'>${q.teams.map((t,i)=>`<div class='${i===q.active?'on':''}'>${esc(q.names[i])}: ${t.map(name).join(', ')}</div>`).join('')}</div>`;
 if(sec){h+=`<p class='muted'>${name(q.ex)} erklärt, das eigene Team rät.</p>`;if(q.a&&!q.reveal)h+=`<h2>Begriff: ${esc(q.a)}</h2>`;if(q.type==='x'&&list.length)h+=`<p>Verboten: ${list.map(esc).join(', ')}</p>`;if(q.type==='e')h+=`<div class='emoji'>${esc(q.emoji||'…')}</div>`;
 if(isEx&&q.type==='e'&&!q.reveal)h+=`<div class='answer'><input id='in' maxlength='100' placeholder='Nur Emojis' aria-label='Emojis' value='${esc(draft)}'><button class='main' data-a='emo'>Senden</button></div>`}}
 if(q.type==='a')h+=`<div class='pick'>${list.map((o,i)=>`<button class='${q.mine===o?'sel':''}' data-a='pick' data-id='${i}' ${mine?'':'disabled'}>${esc(o)}</button>`).join('')}</div>`;
@@ -213,37 +266,42 @@ h+='</div>';
 if(q.reveal)h+=`<div class='solved'>Richtige Antwort<h2>${esc(q.a||'Keine Antwort eingetragen')}</h2><ul class='texts'>${texts(q.texts)}</ul></div>`;
 if(host){const d=B.cats[q.c].q[q.r];h+=`<section class='panel host' aria-label='Bereich für den Host'>`;
 if(!q.reveal){if(!sec)h+=`<div><p class='muted small'>Lösung, nur für dich</p><h2>${esc(d.a||'Keine Antwort eingetragen')}</h2></div>`;
-if(T){h+=`<div class='row'><span class='muted'>Team am Zug:</span>${q.teams.map((t,i)=>`<button data-a='pickteam' data-id='${i}'>Team ${i+1}</button>`).join('')}</div>`;
+if(T){h+=`<div class='row'><span class='muted'>Team am Zug:</span>${q.teams.map((t,i)=>`<button data-a='pickteam' data-id='${i}'>${esc(q.names[i])}</button>`).join('')}</div>`;
 if(sec)h+=`<div class='row'><span class='muted'>Wer erklärt:</span>${T.map(i=>`<button data-a='explainer' data-id='${i}'>${name(i)}</button>`).join('')}</div>`;
 const x=texts(S.q.texts);if(x)h+=`<ul class='texts'>${x}</ul>`;
-h+=`<div class='judge'><p>Hat Team ${q.active+1} recht?</p><button class='ok' data-a='tright'>Richtig</button><button class='bad' data-a='twrong'>Falsch, nächstes Team</button></div>`}
-else{const ids=q.type==='s'?v.players.map(p=>p.id).filter(i=>!q.done.includes(i)):q.who?[q.who]:[];
-h+=ids.map(i=>`<div class='judge'><p><b>${name(i)}</b>: ${esc(S.q.texts[i]||(q.type==='m'?'antwortet mündlich':'noch keine Antwort'))}</p><button class='ok' data-a='right' data-id='${i}'>Richtig</button><button class='bad' data-a='wrong' data-id='${i}'>Falsch</button></div>`).join('')}}
-h+=`<div class='row'>${q.reveal?'':`<button data-a='show'>Lösung zeigen</button>`}<button class='${q.reveal?'main':''}' data-a='done'>Fertig, zurück zum Brett</button><button class='quiet' data-a='cancel'>Abbrechen, Feld bleibt offen</button></div></section>`}
+h+=`<div class='judge'><p>Hat ${esc(q.names[q.active])} recht?</p><button class='ok' data-a='tright'>Richtig</button><button class='bad' data-a='twrong'>Falsch, nächstes Team</button></div>`}
+else{const one=(id,k,a)=>!v.nt||a.findIndex(x=>P(x).team===P(id).team)===k,ids=(q.type==='s'?v.players.map(p=>p.id).filter(i=>!q.done.includes(i)):v.nt?v.players.filter(p=>p.team===q.wt).map(p=>p.id):q.who?[q.who]:[]).filter(one),said=i=>S.q.texts[i]||(q.type==='m'?'antwortet mündlich':'noch keine Antwort'),who=i=>v.nt?`<b>${esc(tname(v,P(i).team))}</b>: ${esc(mates(i).filter(x=>S.q.texts[x]).map(x=>P(x).name+' sagt '+S.q.texts[x]).join(', ')||said(i))}`:`<b>${name(i)}</b>: ${esc(said(i))}`;
+h+=ids.map(i=>`<div class='judge'><p>${who(i)}</p><button class='ok' data-a='right' data-id='${i}'>Richtig</button><button class='bad' data-a='wrong' data-id='${i}'>Falsch</button></div>`).join('')}}
+h+=`<div class='row'>${q.reveal?'':`<button data-a='show'>Lösung zeigen</button>`}${q.end?`<button data-a='again'>Uhr neu starten</button>`:''}<button class='${q.reveal?'main':''}' data-a='done'>Fertig, zurück zum Brett</button><button class='quiet' data-a='cancel'>Abbrechen, Feld bleibt offen</button></div></section>`}
 return h+people(v)+'</div></div>'}
+function winner(v){const l=(v.nt?N.slice(0,v.nt).map((_,i)=>[tname(v,i),v.ts[i],v.players.some(p=>p.team===i)]).filter(x=>x[2]):v.players.map(p=>[p.name,p.score])).sort((a,b)=>b[1]-a[1]),w=l.filter(x=>x[1]===l[0][1]).map(x=>esc(x[0]));return w.length>1?`Gleichstand mit ${+l[0][1]} Punkten: ${w.join(' und ')}`:`${w[0]} gewinnt mit ${+l[0][1]} Punkten!`}
 function render(){const v=host?view():V;if(!v)return;let h='';
 const invite=host?`<section class='panel invite'><div><h2>Freunde einladen</h2>${link?`<a href='${link}' target='_blank' rel='noopener'>${link}</a>`:`<p class='muted' role='status'>Verbindung wird aufgebaut …</p>`}</div>${link?`<button data-a='copy'>Link kopieren</button>`:''}</section>`:'';
-const turn=esc(v.players.find(p=>p.id===v.turn)?.name);
-if(!v.cats){h=host?`<h1>Quizabend</h1>${invite}<section><div class='bar'><h2>Meine Bretter</h2><div class='row'><label class='btn'>Sicherung laden<input class='vh' type='file' id='file' accept='.json'></label><button class='${boards.length?'':'main'}' data-a='new'>Neues Brett</button></div></div>${boards.length?`<ul class='list boards'>${boards.map(b=>`<li><h3>${esc(b.title)}</h3><div class='row'><button class='main' data-a='open' data-id='${b.id}'>Spielen</button><button data-a='open' data-id='${b.id}' data-edit='1'>Bearbeiten</button><button class='quiet' data-a='export' data-id='${b.id}'>Sichern</button><button class='quiet' data-a='del' data-id='${b.id}'>Löschen</button></div></li>`).join('')}</ul>`:`<p class='muted'>Noch kein Brett. Leg eins an und trag deine Fragen ein.</p>`}</section>`:`<h1>Du bist dabei, ${esc(me.name)}!</h1><p class='status' role='status'>Warte, bis der Host ein Brett öffnet.</p>`;h+=people(v)}
+const turn=!v.players.length?'':v.nt?esc(tname(v,v.tt)):esc(v.players.find(p=>p.id===v.turn)?.name),myTurn=!host&&(v.nt?v.players.find(p=>p.id===me.id)?.team===v.tt:v.turn===me.id);
+if(!v.cats){h=host?`<div class='bar'><h1>Quizabend</h1><button data-a='look'>Einstellungen</button></div>${invite}<section><div class='bar'><h2>Meine Bretter</h2><div class='row'><label class='btn'>Sicherung laden<input class='vh' type='file' id='file' accept='.json'></label><button class='${boards.length?'':'main'}' data-a='new'>Neues Brett</button></div></div>${boards.length?`<ul class='list boards'>${boards.map(b=>`<li><h3>${esc(b.title)}</h3><div class='row'><button class='main' data-a='open' data-id='${b.id}'>Spielen</button><button data-a='open' data-id='${b.id}' data-edit='1'>Bearbeiten</button><button class='quiet' data-a='export' data-id='${b.id}'>Sichern</button><button class='quiet' data-a='del' data-id='${b.id}'>Löschen</button></div></li>`).join('')}</ul>`:`<p class='muted'>Noch kein Brett. Leg eins an und trag deine Fragen ein.</p>`}</section>`:`<h1>Du bist dabei, ${esc(me.name)}!</h1><p class='status' role='status'>Warte, bis der Host ein Brett öffnet.</p>`;h+=people(v)}
 else{const full=host&&edit?B.cats.reduce((n,c)=>n+c.q.filter(x=>x.q||x.a||x.img).length,0):0;
 h=host?`<div class='bar'><button class='quiet' data-a='home'>Alle Bretter</button>${edit?`<input id='title' value='${esc(B.title)}' aria-label='Name des Bretts'>`:`<h1>${esc(v.title)}</h1>`}<div class='row'>${edit?'':`<button class='quiet' data-a='reset'>Neue Runde</button>`}<button class='${edit?'main':''}' data-a='mode'>${edit?'Fertig, jetzt spielen':'Brett bearbeiten'}</button></div></div>`:`<h1>${esc(v.title)}</h1>`;
-h+=host&&edit?`<p>Klick auf ein Feld, um die Frage einzutragen. ${full} von ${B.cats.length*5} sind fertig.</p><div class='panel settings'><label>Wer antwortet?<select id='bmode'>${opts(MODES,B.mode)}</select></label><label>Zufällige Teams<select id='nt'>${opts({2:'2 Teams',3:'3 Teams',4:'4 Teams'},String(B.nt||2))}</select></label><label class='check'><input type='checkbox' id='minus' ${B.minus?'checked':''}>Minuspunkte bei falscher Antwort</label></div>`
-:`<p class='status ${!host&&v.turn===me.id?'go':''}' role='status'>${!turn?'Noch keine Spieler dabei':!host&&v.turn===me.id?'Du wählst aus: Sag dem Host dein Feld':turn+' wählt das nächste Feld'}</p>`;
-if(!v.players.length)h+=invite;h+=`<div class='board ${host&&edit?'edit':''}' style='--cols:${v.cats.length}'>${v.cats.map((c,i)=>host&&edit?`<input class='cat' data-cat='${i}' aria-label='Kategorie ${i+1}' value='${esc(c)}'>`:`<div class='cat'>${esc(c)}</div>`).join('')}`;
-for(let r=0;r<5;r++)v.cats.forEach((n,c)=>{const used=v.used[c+'-'+r]&&!edit,x=host&&edit?B.cats[c].q[r]:null,has=x&&(x.q||x.a||x.img);h+=`<button class='tile ${used?'used':''}' data-a='tile' data-c='${c}' data-r='${r}' aria-label='${esc(n)}, ${(r+1)*v.step} Punkte${used?', gespielt':x?has?', eingetragen':', leer':''}' ${!host||used?'disabled':''}>${used?'✓':(r+1)*v.step}${x?`<small class='${has?'has':''}'>${has?'fertig':'leer'}</small>`:''}</button>`});
-h+='</div>'+people(v)+(v.players.length?invite:'')}
-const ae=document.activeElement,f=ae?.id==='in',back=ae?.dataset.a&&$('#app').contains(ae)?Object.entries(ae.dataset).map(([k,x])=>`[data-${k}="${x}"]`).join(''):'',y=$('.q')?.scrollTop||0;
-$('#app').innerHTML=`<div class='page' ${v.q?'inert':''}>${h}</div>${v.q?question(v):''}`;document.body.style.overflow=v.q||$('#dlg').open?'hidden':'';if($('.q'))$('.q').scrollTop=y;if(back)$(back)?.focus({preventScroll:true});if(f){const i=$('#in');i?.focus();i?.setSelectionRange(draft.length,draft.length)}
+h+=host&&edit?`<p>Klick auf ein Feld, um die Frage einzutragen. ${full} von ${B.cats.length*rows()} sind fertig.</p><div class='panel settings'><label>Wer antwortet?<select id='bmode'>${opts(MODES,B.mode)}</select></label><label>Zufallsteams bei Teamfragen<select id='nt'>${opts({2:'2 Teams',3:'3 Teams',4:'4 Teams'},String(B.nt||2))}</select></label><label>Minuspunkte bei falsch, in %<input type='number' id='minus' inputmode='numeric' min='0' max='500' step='25' value='${boardMinus()}'></label><label>Zeit zum Antworten<select id='time'>${opts({0:'Ohne Uhr',10:'10 Sekunden',20:'20 Sekunden',30:'30 Sekunden',45:'45 Sekunden',60:'60 Sekunden',90:'90 Sekunden'},String(+B.time||0))}</select></label><label>Punkte zählen<select id='mult'>${opts(MULT,String(+B.mult||1))}</select></label><div class='btns row'><button data-a='duell'>Quizduell-Regeln übernehmen</button><span class='muted small'>Teams wählen reihum, bei falsch halbe Minuspunkte, dann buzzern die anderen, 30 Sekunden Zeit.</span></div></div>`
+:`<p class='status ${myTurn?'go':''}' role='status'>${!turn?'Noch keine Spieler dabei':v.vals.every((c,i)=>c.every((_,r)=>v.used[i+'-'+r]))?winner(v):myTurn?(v.nt?'Dein Team wählt aus: Sagt dem Host euer Feld':'Du wählst aus: Sag dem Host dein Feld'):turn+' wählt das nächste Feld'}</p>`;
+if(!v.players.length)h+=invite;h+=`<div class='board ${host&&edit?'edit':''}' style='--cols:${v.cats.length}'>${v.cats.map((c,i)=>host&&edit?`<div class='head'><input class='cat' data-cat='${i}' aria-label='Kategorie ${i+1}' value='${esc(c)}'>${v.cats.length>1?`<button class='quiet x' data-a='delcat' data-c='${i}' aria-label='Kategorie ${i+1} löschen' title='Kategorie löschen'>×</button>`:''}</div>`:`<div class='cat'>${esc(c)}</div>`).join('')}`;const ed=host&&edit;if(ed)h+=`<button class='x' data-a='addcat' aria-label='Kategorie hinzufügen' title='Kategorie hinzufügen' ${v.cats.length>=MAXC?'disabled':''}>+</button>`;
+for(let r=0;r<v.vals[0].length;r++){v.cats.forEach((n,c)=>{const used=v.used[c+'-'+r]&&!edit,x=host&&edit?B.cats[c].q[r]:null,has=x&&(x.q||x.a||x.img);h+=`<button class='tile ${used?'used':''}' data-a='tile' data-c='${c}' data-r='${r}' aria-label='${esc(n)}, ${v.vals[c][r]} Punkte${used?', gespielt':x?has?', eingetragen':', leer':''}' ${!host||used?'disabled':''}>${used?'✓':v.vals[c][r]}${x?`<small class='${has?'has':''}'>${has?'fertig':'leer'}</small>`:''}</button>`});if(ed)h+=v.vals[0].length>1?`<button class='quiet x' data-a='delrow' data-r='${r}' aria-label='Zeile ${r+1} löschen' title='Zeile löschen'>×</button>`:'<span></span>'}
+if(ed&&v.vals[0].length<MAXR)h+=`<button class='addrow' data-a='addrow'>+ Zeile</button>`;h+='</div>'+people(v)+(v.players.length?invite:'')}
+const ae=document.activeElement,f=ae?.id==='in',back=ae&&ae.id!=='in'&&$('#app').contains(ae)?ae.id?'#'+ae.id:Object.entries(ae.dataset).map(([k,x])=>`[data-${k}="${x}"]`).join(''):'',y=$('.q')?.scrollTop||0,bx=$('.board')?.scrollLeft||0,sel=back&&ae.type==='text'?[ae.selectionStart,ae.selectionEnd]:null;
+$('#app').innerHTML=`<div class='page' ${v.q?'inert':''}>${h}</div>${v.q?question(v):''}`;document.body.style.overflow=v.q||$('#dlg').open?'hidden':'';if($('.q'))$('.q').scrollTop=y;if($('.board'))$('.board').scrollLeft=bx;if(back){const e=$(back);e?.focus({preventScroll:true});if(sel&&e?.type==='text')e.setSelectionRange(...sel)}tick();if(f){const i=$('#in');i?.focus();i?.setSelectionRange(draft.length,draft.length)}
 if(!host&&me.name)document.title=me.name+', Quizabend'}
 
-document.addEventListener('click',e=>{const t=e.target.closest('[data-a]');if(t&&!t.disabled)A[t.dataset.a](t.dataset)});
+document.addEventListener('click',e=>{const t=e.target.closest('[data-a]');if(t&&!t.disabled)A[t.dataset.a](t.dataset,t)});
 $('#dlg').addEventListener('close',()=>{if(!$('#dlg').open)document.body.style.overflow=''});
-document.addEventListener('input',e=>{if(e.target.id==='in')draft=e.target.value;if(e.target.id==='f_link'){pic=e.target.value.trim();preview()}});
-document.addEventListener('dragover',e=>e.preventDefault());document.addEventListener('drop',e=>{e.preventDefault();if($('#dlg').open){$('#drop').parentNode.open=true;takeFile(e.dataTransfer.files[0])}});
+document.addEventListener('input',e=>{const t=e.target,d=t.dataset;if(t.id==='in')draft=t.value;if(t.id==='f_link'){pic=t.value.trim();preview()}if(t.id==='f_pts'||t.id==='f_minus')worth();if(t.id==='l_bg'||t.id==='l_ac'){look={bg:$('#l_bg').value,ac:$('#l_ac').value};paint(look);save('qz-look',look);send()}
+if(t.id==='title')B.title=t.value;else if(d.cat)B.cats[d.cat].name=t.value;else if(d.tn)S.tn[d.tn]=t.value.trim();else if(d.score)P(d.score).score=Math.round(+t.value)||0;else if(d.ts)S.ts[d.ts]=Math.round(+t.value)||0;else if(t.id==='minus')B.minus=num(t.value,500);else return;
+// Hier nicht neu zeichnen: sonst verschwindet der Knopf unter der Maus und der nächste Klick geht verloren
+keep();save('qz-game',S);send()
+});
+document.addEventListener('dragover',e=>e.preventDefault());document.addEventListener('drop',e=>{e.preventDefault();if($('#dlg').open&&$('#drop')){$('#drop').parentNode.open=true;takeFile(e.dataTransfer.files[0])}});
 document.addEventListener('change',async e=>{const t=e.target;if(t.id==='f_file')return takeFile(t.files[0]);if(t.name==='kind'){$('#f_type').value=t.value;return fit()}if(t.id==='f_team')return fit();if(!host||t.closest('dialog'))return;
-if(t.id==='file'){try{const d=JSON.parse(await t.files[0].text());if(!d.cats.every(c=>c.q.length===5))throw 0;boards.unshift({...d,id:rid(),title:d.title||'Geladenes Brett',step:+d.step||100,mode:MODES[d.mode]?d.mode:'buzz',used:{}});sync()}catch{alert('Diese Datei ist keine Quiz-Sicherung.')}return}
-if(t.id==='title')B.title=t.value;else if(t.id==='bmode')B.mode=t.value;else if(t.id==='nt')B.nt=+t.value;else if(t.id==='minus')B.minus=t.checked;else if(t.dataset.cat)B.cats[t.dataset.cat].name=t.value;else return;keep();send()});
+if(t.id==='file'){try{const d=JSON.parse(await t.files[0].text());const R=d.cats[0].q.length;if(!R||R>MAXR||d.cats.length>MAXC||!d.cats.every(c=>c.q.length===R))throw 0;boards.unshift({...d,id:rid(),title:d.title||'Geladenes Brett',step:+d.step||100,mode:MODES[d.mode]?d.mode:'buzz',used:{}});sync()}catch{alert('Diese Datei ist keine Quiz-Sicherung.')}return}
+const d=t.dataset;if(t.id==='teams')setTeams(+t.value);else if(d.pteam)P(d.pteam).team=+t.value;else if(t.id==='bmode')B.mode=t.value;else if(t.id==='nt')B.nt=+t.value;else if(t.id==='time')B.time=+t.value;else if(t.id==='mult')B.mult=+t.value;else return;sync()});
 addEventListener('keydown',e=>{if(host)return;const t=e.target;if(t.id==='name'&&e.key==='Enter')return A.join();if(t.id==='in'){if(e.key==='Enter')$('#in').nextElementSibling.click();return}if((e.code==='Space'||e.key===' ')&&t.id!=='name'&&V?.q?.buzz){e.preventDefault();if(!e.repeat&&!V.q.locked.includes(me.id))A.buzz()}},true);
-if(host){render();startHost()}else $('#app').innerHTML=`<div class='wait'><h1>Mitspielen</h1><div class='join'><label for='name'>Wie heißt du?</label><input id='name' maxlength='20' autocomplete='nickname' value='${esc(me.name)}'><button class='main' data-a='join'>Beitreten</button></div></div>`;
+if(host){paint(look);render();startHost()}else $('#app').innerHTML=`<div class='wait'><h1>Mitspielen</h1><div class='join'><label for='name'>Wie heißt du?</label><input id='name' maxlength='20' autocomplete='nickname' value='${esc(me.name)}'><button class='main' data-a='join'>Beitreten</button></div></div>`;
 </script>
 </body></html>
