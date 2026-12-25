@@ -8,3 +8,4 @@ Quizbrett für den Spieleabend: https://quiz-lime-psi-75.vercel.app
 - Vor dem Arbeiten immer zuerst den neuesten Stand holen (`git pull`), weil mehrere Leute daran arbeiten.
 - `api/brett.mjs` schreibt über Vercels AI Gateway Fragen zu einem Thema (höchstens 30 Bretter am Tag).
 - Die Host-Seite braucht ein Passwort. Es liegt nur verschlüsselt in der Datenbank (`quiz.logins`), nie hier im Code.
+- Mitspieler verbinden sich direkt mit dem Host (PeerJS). Klappt das nach 5 Sekunden nicht (anderes Netz, mobile Daten), läuft es über Supabase Realtime (`umweg` in `index.html`), kostenlos und ohne extra Schlüssel.

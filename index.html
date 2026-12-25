@@ -202,7 +202,7 @@ catch{if(cloud){again=true;wait=5000;note('Online-Speicher gerade nicht erreichb
 busy=false;if(again&&cloud){clearTimeout(timer);timer=setTimeout(push,wait||800)}}
 async function ping(){if(cloud)try{if(await rpc('quiz_ping',{base:rev})===false)lost()}catch{}}
 setInterval(ping,20000);
-function stopHost(){cloud=false;const p=hostPeer;hostPeer=null;p?.destroy();conns={};guests.clear();link='';clearTimeout(timer);note('')}
+function stopHost(){cloud=false;const p=hostPeer;hostPeer=null;p?.destroy();hostUm?.close();hostUm=null;conns={};guests.clear();link='';clearTimeout(timer);note('')}
 function screen(t,b){away=true;if($('#dlg').open)$('#dlg').close();document.body.style.overflow='';$('#app').innerHTML=`<div class='wait' role='status'><h1>Geigenstöcke</h1><p>${t}</p>${b}</div>`}
 function lost(){stopHost();screen('Das Quiz ist gerade auf einem anderen Gerät offen.',`<button class='main' data-a='take'>Hier übernehmen</button>`)}
 // Bretter vom Server übernehmen. Was nur auf diesem Gerät liegt, geht nie verloren
@@ -228,15 +228,37 @@ addEventListener('pageshow',e=>{if(e.persisted)ping()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&again)push()});
 addEventListener('beforeunload',e=>{if(cloud&&(again||busy))e.preventDefault()});
 function sync(){if(S.nt&&!live().includes(S.tt))S.tt=live()[0]??0;save('qz-game',S);if(host)save('qz-open',B&&[B.id,edit],sessionStorage);keep();send();render()}
+// Umweg über Supabase, wenn zwei Geräte sich nicht direkt erreichen (andere Netze, mobile Daten). Gratis-Tarif: 100 Nachrichten je Sekunde,
+// 256 KB je Nachricht, 100 Kanäle je Verbindung. Darum läuft alles in Stücken durch eine Warteschlange mit höchstens 40 je Sekunde
+function umweg(){const tops=new Map(),q=[];let w,n=0,off=false,tok=40,last=Date.now(),timer=0;
+const raw=(topic,event,payload,t)=>{if(w?.readyState===1)w.send(JSON.stringify({topic,event,payload,ref:String(++n),join_ref:t}));return String(n)},put=(t,p)=>raw('realtime:'+t,'broadcast',{type:'broadcast',event:'m',payload:p},t);
+const enter=t=>{const o=tops.get(t);if(o){o.up=false;o.ref=raw('realtime:'+t,'phx_join',{config:{broadcast:{self:false,ack:false},presence:{key:''},private:false}},t)}};
+const pump=()=>{timer=0;const now=Date.now();tok=Math.min(40,tok+(now-last)*.04);last=now;for(let i=0;i<q.length&&tok>=1;){const o=tops.get(q[i][0]);if(o&&!o.up){i++;continue}const [[t,p]]=q.splice(i,1);if(o){put(t,p);tok--}}if(q.length&&!off)timer=setTimeout(pump,50)};
+const dial=()=>{if(off)return;w=new WebSocket(DB.replace('https','wss').replace('rest/v1/rpc/','realtime/v1/websocket')+'?vsn=1.0.0&apikey='+DBKEY);w.onopen=()=>{for(const t of tops.keys())enter(t)};w.onclose=()=>{for(const o of tops.values())o.up=false;if(!off)setTimeout(dial,2000)};
+w.onmessage=e=>{const m=JSON.parse(e.data),t=m.topic.replace('realtime:',''),o=tops.get(t);if(!o)return;if(m.event==='broadcast')o.on(m.payload?.payload??{});else if(m.event==='phx_reply'&&m.ref===o.ref){if(m.payload.status==='ok'){o.up=true;o.ready?.()}else setTimeout(enter,5000,t)}else if(m.event==='phx_error'||m.event==='phx_close'){o.up=false;setTimeout(enter,2000,t)}}};
+const beat=setInterval(()=>raw('phoenix','heartbeat',{}),25000);dial();
+return{put,send(t,p){q.push([t,p]);if(!timer)timer=setTimeout(pump,0)},join(t,on,ready){tops.set(t,{on,ready});enter(t)},leave(t){tops.delete(t);raw('realtime:'+t,'phx_leave',{},t)},close(){off=true;clearInterval(beat);clearTimeout(timer);w.close()}}}
+// Verhält sich wie eine PeerJS-Verbindung. Jedes Stück ist nummeriert: Fehlt eins, wird neu verbunden und alles frisch geschickt
+function umConn(u,t,ready){const h={},emit=(e,d)=>h[e]?.forEach(f=>f(d));let sent=0,got=0,buf='',seen=Date.now(),alive=true;
+const c={um:true,open:false,on(e,f){(h[e]??=[]).push(f)},send(o){const s=JSON.stringify(o);for(let i=0;i<s.length;i+=8e4)u.send(t,{i:sent++,d:s.slice(i,i+8e4),z:i+8e4>=s.length?1:0})},close(bye){if(!alive)return;alive=c.open=false;clearInterval(beat);if(!bye)u.put(t,{b:1});u.leave(t);emit('close')}};
+const ping=()=>Date.now()-seen>9e4?c.close():u.send(t,{p:sent}),beat=setInterval(ping,15000);
+u.join(t,p=>{if(!alive)return;seen=Date.now();if(p.b)return c.close(true);if(p.p!==undefined?p.p!==got:p.i!==got)return c.close();if(!c.open){c.open=true;emit('open')}if(p.d===undefined)return;got++;buf+=p.d;if(p.z){const d=JSON.parse(buf);buf='';emit('data',d)}},ready);return c}
+// Host: Wer den Umweg braucht, klopft im Kanal des Raums an und bekommt dann einen eigenen
+let hostUm=null;function openUm(){if(hostUm?.code===code)return;hostUm?.close();const u=umweg(),cs=new Map(),t='qz-'+code;u.join(t,p=>{const id=String(p.hi);if(!/^[a-z0-9]{8,24}$/.test(id)||cs.has(id)||cs.size>=90)return;const c=umConn(u,t+'-'+id);cs.set(id,c);c.open=true;c.on('close',()=>cs.delete(id));serve(c);u.send(t+'-'+id,{p:0})});
+const bye=()=>cs.forEach(c=>c.close());hostUm={code,bye,close(){bye();u.close()}}}
+function joinUm(){const u=umweg(),id=rid()+rid(),t='qz-'+room,c=umConn(u,t+'-'+id,()=>{if(!knock)u.join(t,()=>{},()=>{clearInterval(knock);const hi=()=>u.put(t,{hi:id});hi();knock=setInterval(hi,2000)})});let knock=0;
+const late=setTimeout(()=>c.close(),12000),quiet=()=>{clearTimeout(late);clearInterval(knock);knock=-1};c.on('open',()=>{quiet();u.leave(t)});c.on('close',()=>{quiet();setTimeout(u.close,200)});return c}
+addEventListener('pagehide',()=>{hostUm?.bye();if(link?.um)link.close()});
 const NET=['network','server-error','socket-error','socket-closed'];
 function startHost(){save('qz-room',code);const peer=hostPeer=new Peer('qzabend-'+code);
-peer.on('open',()=>{link=location.origin+location.pathname+'?r='+code;render()});
+peer.on('open',()=>{if(hostPeer===peer)openUm();link=location.origin+location.pathname+'?r='+code;render()});
 let taken=false;
 // peer-unavailable: Ein Mitspieler war mitten im Verbinden weg, das betrifft den Host nicht
 peer.on('error',e=>{if(hostPeer!==peer||e.type==='peer-unavailable'||NET.includes(e.type))return;if(cloud&&e.type==='unavailable-id'){hostPeer=null;peer.destroy();nudge();setTimeout(()=>{if(cloud&&!hostPeer)startHost()},2500);return}if(e.type==='unavailable-id')taken=true;alert('Verbindungsproblem ('+e.type+'). Nur einen Host-Tab offen lassen und neu laden.')});
 // Verbundene Spieler laufen direkt weiter, nur der Vermittlungsserver fehlt: gleichen Code neu anmelden
 peer.on('disconnected',()=>{if(hostPeer!==peer)return;if(link){link='';render()}if(!taken)setTimeout(()=>{if(hostPeer!==peer)return;if(peer.destroyed)startHost();else if(peer.disconnected)peer.reconnect()},3000)});
-peer.on('connection',c=>{let id;c.on('close',()=>{guests.delete(c);if(conns[id]===c){delete conns[id];render()}});c.on('data',m=>{
+peer.on('connection',serve)}
+function serve(c){let id;c.on('close',()=>{guests.delete(c);if(conns[id]===c){delete conns[id];render()}});c.on('data',m=>{
 if(m.t==='check'){ping();return}
 if(m.t==='look'){guests.add(c);c.send(lobby());return}
 if(m.t==='join'){if(!samePw(m.pw)){c.send({badpw:1});return}const raw=String(m.id).replace(/[^a-z0-9]/g,''),name=String(m.name).trim().slice(0,20),same=x=>x.name.trim().toLowerCase()===name.toLowerCase(),own=P(raw);
@@ -254,7 +276,7 @@ if(m.t==='emo'&&type==='e'&&q.ex===id)q.emoji=onlyEmo(v);
 if(m.t==='ans'&&(q.teams?team(q).includes(id)&&id!==(secretType(type)?q.ex:''):type==='c'?/^\d{1,3},\d{1,3},\d{1,3}$/.test(v):type==='k'?/^(1000|\d{1,3}),(1000|\d{1,3})$/.test(v):type==='g'?okPicks(v,B.cats[q.c].q[q.r]):type==='s'?!q.done.includes(id):S.nt?q.wt===P(id).team:q.who===id)){const d=askOf(q),first=type==='k'&&d.first;
 // Der Erste gewinnt: nach jedem Tipp kurz Pause, sonst tippt man einfach wild das ganze Bild ab
 if(!first||Date.now()>=(q.wait?.[id]||0)){q.texts[id]=v;if(first){(q.wait??={})[id]=Date.now()+1500;if(distOf(d,v)<=(+d.near||6)){q.win=id;return A.show()}}}}}
-sync()})})}
+sync()})}
 // Rauszoomen und Verpixelt: Der Host rechnet jede Stufe selbst aus. Zu den Spielern geht nur die aktuelle, das ganze Bild erst bei der Auflösung
 const STEPS=10,PIX=[2,4,7,12,18,28,45,75,130];let stage={q:null,p:null,pic:''};
 const ZOOM=.06; // so viel vom Bild sieht man bei Rauszoomen am Anfang
@@ -414,7 +436,7 @@ show(){const t=B.cats[S.q.c].q[S.q.r].type;if(t==='c')solveColor();if(t==='g')so
 unbuzz(t){const q=S.q,u=mates(t.id);q.buzzed=q.buzzed.filter(i=>!u.includes(i));q.locked=q.locked.filter(i=>!u.includes(i));u.forEach(i=>delete q.texts[i]);if(u.includes(q.who)){q.who=q.wt=null;reopened(q)}q.buzz=!q.who;sync()},
 newlink(){if(!confirm('Neuen Link erstellen?'+NL+NL+'Der alte Link geht dann nicht mehr und alle Spieler fliegen raus. Schick den neuen Link nur denen, die mitspielen sollen. Mit dem gleichen Namen behalten sie ihre Punkte.'))return;
 const old=hostPeer;for(const c of [...Object.values(conns),...guests])if(c.open)c.send({moved:1});hostPeer=null;conns={};guests.clear();link='';code=rid();S.gone=[];for(const i in S.ava)if(!P(i))delete S.ava[i];sync();
-setTimeout(()=>{old?.destroy();startHost()},500)}, // kurz warten, damit die Nachricht noch ankommt
+setTimeout(()=>{old?.destroy();hostUm?.close();hostUm=null;startHost()},500)}, // kurz warten, damit die Nachricht noch ankommt
 leave(){out();location.reload()},delava(){me.ava='';showAva()},
 copy(){navigator.clipboard.writeText(link).then(()=>{const b=$('[data-a=copy]');if(b)b.textContent='Kopiert'}).catch(()=>prompt('Link kopieren:',link))},
 export(t){const b=boards.find(b=>b.id===t.id),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(b)]));a.download='quizbrett.json';a.click()},
@@ -461,12 +483,14 @@ function out(){sessionStorage.removeItem('qz-in')}
 const avaBox=()=>`${me.ava?`<img class='face big' src='${esc(me.ava)}' alt='Dein Profilbild'>`:''}<label class='btn'>${me.ava?'Anderes Bild':'Profilbild hinzufügen'}<input class='vh' id='avaf' type='file' accept='image/*'></label>${me.ava?`<button class='quiet' data-a='delava'>Entfernen</button>`:''}`;
 function showAva(){$('#ava').innerHTML=avaBox();$('#avaf').focus()}
 async function takeAva(f){if(!f)return;try{const b=await createImageBitmap(f),n=Math.min(b.width,b.height),c=document.createElement('canvas');c.width=c.height=144;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,144,144);x.drawImage(b,(b.width-n)/2,(b.height-n)/2,n,n,0,0,144,144);me.ava=c.toDataURL('image/jpeg',.8);showAva()}catch{alert(BADPIC)}}
-function connect(){const old=peeker;peeker=null;old?.destroy();say('Verbinde mit dem Host …'+LEAVE('Abbrechen'));const peer=new Peer();let gone=false;
-const retry=()=>{if(stop||gone)return;gone=true;peer.destroy();say('Keine Verbindung zum Host, neuer Versuch … Falls es nicht klappt: Frag den Host, ob es einen neuen Link gibt.'+LEAVE('Zurück zur Anmeldung'));setTimeout(connect,3000)};
-peer.on('error',e=>{if(!(link?.open&&NET.includes(e.type)))retry()});peer.on('open',()=>{link=peer.connect('qzabend-'+room);link.on('open',()=>link.send({t:'join',...me,ver:VER}));link.on('close',retry);
-link.on('data',d=>{if(d.badpw){out();gone=true;peer.destroy();V=null;joinForm(me.pw?'Das Gruppen-Passwort stimmt nicht.':'Dafür brauchst du das Gruppen-Passwort vom Host.');return}if(d.kick||d.moved||d.taken){stop=true;out();if(d.taken){me.id=rid();saveMe()}say(d.moved?MOVED:(d.kick?'Der Host hat dich aus dem Spiel entfernt.':'Mit deinem Namen hat sich gerade jemand auf einem anderen Gerät angemeldet.')+LEAVE('Neu anmelden'));return}
+let via=load('qz-um',false,sessionStorage); // true: über den Umweg, wechselt nach jedem erfolglosen Versuch
+function connect(){const old=peeker;peeker=null;old?.destroy();say((via?'Verbinde über den Server …':'Verbinde mit dem Host …')+LEAVE('Abbrechen'));let gone=false,was=false,end=()=>{};
+const retry=()=>{if(stop||gone)return;gone=true;end();if(!was)via=!via;const now=!was&&via;if(!now)say('Keine Verbindung zum Host, neuer Versuch … Falls es nicht klappt: Frag den Host, ob es einen neuen Link gibt.'+LEAVE('Zurück zur Anmeldung'));setTimeout(connect,now?0:3000)};
+if(via){const c=joinUm();end=()=>c.close();wire(c)}else{const peer=new Peer();end=()=>peer.destroy();setTimeout(()=>{if(!was)retry()},5000);peer.on('error',e=>{if(!(link?.open&&NET.includes(e.type)))retry()});peer.on('open',()=>{if(!gone)wire(peer.connect('qzabend-'+room))})}
+function wire(l){link=l;link.on('open',()=>{was=true;save('qz-um',via,sessionStorage);l.send({t:'join',...me,ver:VER})});link.on('close',retry);
+link.on('data',d=>{if(d.badpw){out();gone=true;end();V=null;joinForm(me.pw?'Das Gruppen-Passwort stimmt nicht.':'Dafür brauchst du das Gruppen-Passwort vom Host.');return}if(d.kick||d.moved||d.taken){stop=true;out();if(d.taken){me.id=rid();saveMe()}say(d.moved?MOVED:(d.kick?'Der Host hat dich aus dem Spiel entfernt.':'Mit deinem Namen hat sich gerade jemand auf einem anderen Gerät angemeldet.')+LEAVE('Neu anmelden'));return}
 save('qz-in',room,sessionStorage);if(d.you&&d.you!==me.id){me.id=d.you;saveMe()}if(d.ava)S.ava=d.ava;if(V?.q?.c!==d.q?.c||V?.q?.r!==d.q?.r||V?.q?.active!==d.q?.active){draft='';dyed=d.q?.type==='c'&&!!d.q.mine;tip=d.q?.type==='c'&&d.q.mine?d.q.mine.split(',').map(Number):[180,50,50];sel=d.q?.type==='g'&&d.q.mine?d.q.mine.split(',').map(Number):[]}if(d.q?.img===1)d.q.img=lastPic;else if(d.q?.img)lastPic=d.q.img;if(d.q?.mask===1)d.q.mask=lastMask;else if(d.q?.mask)lastMask=d.q.mask;if(d.q?.pics===1)d.q.pics=lastPics;else if(d.q?.pics)lastPics=d.q.pics;if(d.q?.qimg===1)d.q.qimg=lastAsk;else if(d.q?.qimg)lastAsk=d.q.qimg;if(d.ver&&d.ver!==VER&&load('qz-re',null,sessionStorage)?.ver!==d.ver&&save('qz-re',{ver:d.ver,go:1},sessionStorage)){stop=true;location.reload();return}
-V=d;if(d.q){d.q.end=d.q.left==null?0:Date.now()+d.q.left;d.q.at=d.q.since==null||!d.q.at?0:Date.now()-d.q.since}paint(d.look);render()})})}
+V=d;if(d.q){d.q.end=d.q.left==null?0:Date.now()+d.q.left;d.q.at=d.q.since==null||!d.q.at?0:Date.now()-d.q.since}paint(d.look);render()})}}
 
 // Regler: tip = Farbton, Sättigung, Helligkeit. Beim Ziehen nicht neu zeichnen, sonst reißt der Regler ab
 let arr=false,moved='',wasAll=false,lastAsk='',lastMask='',dyed=false,sel=[],tip=[180,50,50],drag=false,late=false;
